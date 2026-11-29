@@ -424,6 +424,9 @@ const englishUi={
   "高处安全 · 猫在下面": "Safe up high · The cat is below",
   "推下空罐头": "Push the Empty Can",
   "等猫走向罐头，再下梯。": "Wait for the cat to head to the can, then climb down.",
+  "拨动瓶盖": "Flick the bottle cap",
+  "瓶盖滚出去了！可以从另一边溜走。": "The cap is rolling! You can slip out the other side.",
+  "墙里也传来了三声吱吱。": "Three little squeaks came back from inside the wall.",
   "我的小窝":"My den","小窝名字":"Den name","猫正在找瓶盖":"The cat is looking for the cap","拉动棉线":"Pull the thread",
   "棉线绷紧了，快从另一头溜走。":"The thread is taut. Slip out the other end.","叮啷！瓶盖落地了。":"Clink! The bottle cap dropped.",
   "桌上摆着你从水槽带回的食物。":"The food you brought back from the sink is on the table.","线轴桌等着你从水槽带回第一顿晚餐。":"Your spool table awaits its first supper from the sink.",
@@ -1503,6 +1506,15 @@ function kitchen() {
   cabinetRow(1,5.9,13.1,'52796a');
   // Island supports and low apron are separate so the floor underneath is traversable.
   world.pawCover=solid('55685a',.5,1.33,11.55,4.48,2.18,4.34,{cover:true,material:2});
+  world.tableCap={x:.52,z:11.55,direction:0,rolledAt:null,landed:false,remoteElapsed:null};
+  world.wallEcho={x:-9.875,z:3.28,calledAt:null,answered:false};
+  const echo=world.wallEcho;
+  box('58482e',echo.x,.118,echo.z,.036,.200,.53,{material:2});
+  box('a98657',echo.x+.024,.181,echo.z,.026,.041,.55,{material:2});
+  for(const offset of [-.135,0,.135]){
+    place('sphere','271f19',echo.x+.033,.114,echo.z+offset,.026,.073,.068);
+    box('d3ad72',echo.x+.027,.055,echo.z+offset,.027,.016,.071,{material:2});
+  }
   box('40382d',.5,2.43,11.55,4.81,.16,4.67);
   box('ba9370',.5,2.57,11.55,4.87,.14,4.74,{material:2});
   for(const dx of [-1.99,1.99]) for(const dz of [-1.88,1.88]) solid('534d38',.5+dx,.15,11.55+dz,.22,.30,.21);
@@ -2723,6 +2735,36 @@ function drawCan(inCage) {
   part('aeb6ad',.162,.291,.032,.22);
   part('464745',.179,.232,.008);
 }
+const CAP_ROLL_TIME=1.64, CAP_IMPACT=1.42, CAP_TRAVEL=3.68;
+const echoBeats=[.45,.64,.87];
+function drawKitchenSecrets(inCage){
+  const cap=world.tableCap;
+  if(!cap) return;
+  const age=inCage?(cap.remoteElapsed??0):cap.rolledAt===null?0:time-cap.rolledAt;
+  const fraction=clamp(age/CAP_IMPACT,0,1);
+  const advance=(1-(1-fraction)**1.55)*CAP_TRAVEL;
+  const tipped=clamp(age/.15,0,1)*(1-clamp((age-CAP_IMPACT)/(CAP_ROLL_TIME-CAP_IMPACT),0,1));
+  const tilt=cap.direction*tipped*(Math.PI/2+.045*Math.sin(29*age));
+  const x=cap.x,z=cap.z+cap.direction*advance;
+  const y=.036+.077*tipped+.013*Math.sin(fraction*Math.PI*4)*tipped;
+  const axisX=-Math.sin(tilt),axisY=Math.cos(tilt);
+  for(const [color,offset,w,h] of [['b55f44',0,.225,.044],['d48c60',.027,.230,.025],['d5ae73',.043,.158,.010]]){
+    draw(element('tube',color,x+axisX*offset,y+axisY*offset,z,w,h,w,{roll:tilt,material:5}));
+  }
+  for(let i=0;i<12;i++){
+    const step=i*TAU/12+advance/.111*cap.direction;
+    const ridge=Math.cos(step)*.105;
+    draw(element('box',i%2?'a85740':'d08a60',x+axisY*ridge,y-axisX*ridge,z+Math.sin(step)*.105,
+      .026,.026,.027,{roll:tilt,material:5}));
+  }
+  const echo=world.wallEcho;
+  if(echo.calledAt===null) return;
+  const echoAge=time-echo.calledAt;
+  for(const [i,beat] of echoBeats.entries()){
+    if(echoAge>=beat&&echoAge<beat+.21)
+      draw(element('sphere','edbd7d',echo.x+.048,.114,echo.z+(i-1)*.135,.019,.050,.049,{glow:.76}));
+  }
+}
 function drawDenLock() {
   const {x,z}=world.home;
   const open=world.lock.openedAt!==null;
@@ -2829,6 +2871,7 @@ function render(dt, filmTime) {
   if(world.course)drawLaundryScent();
   drawWater(filmTime);
   drawCan(inCage);
+  drawKitchenSecrets(inCage);
   const bell=world.bell;
   if(bell){
     const elapsed=bell.pulled===null?0:Math.max(0,time-bell.pulled);
@@ -3019,8 +3062,23 @@ function nearbyCan() {
 function nearBell(){
   return world.bell&&world.bell.pulled===null&&player.low&&player.y<.1&&distance(player,world.bell)<1.05;
 }
+function nearTableCap(){
+  const cap=world.tableCap;
+  return cap&&cap.rolledAt===null&&player.ground&&player.y<.11&&player.low&&distance(player,cap)<.70;
+}
+function flickTableCap(){
+  if(!nearTableCap()) return false;
+  const cap=world.tableCap, facing=Math.cos(player.yaw);
+  cap.direction=Math.abs(facing)>=.40?Math.sign(facing):player.z<=cap.z?1:-1;
+  cap.rolledAt=time;
+  $('pushCanPrompt').hidden=true;
+  playTone(412,.12,.07,'triangle',234);
+  playTone(290,.16,.06,'triangle',179,.28);
+  tell('瓶盖滚出去了！可以从另一边溜走。',2.2);
+  return true;
+}
 function pushCan() {
-  if(mode==='play'&&(bumpCabinetDoor()||turnPan()))return true;
+  if(mode==='play'&&(bumpCabinetDoor()||turnPan()||flickTableCap()))return true;
   if(mode==='play'&&nearBell()){
     world.bell.pulled=time;
     tell('棉线绷紧了，快从另一头溜走。',2.4);
@@ -3037,7 +3095,29 @@ function playCanImpact() {
   playTone(932,.16,.095,'square',401);
   playTone(1577,.15,.08,'triangle',552);
 }
+function playTableCapImpact(){
+  playTone(1430,.18,.10,'triangle',810);
+  playTone(970,.14,.07,'sine',520,.10);
+}
+function updateKitchenSecrets(){
+  const echo=world.wallEcho;
+  if(!echo) return;
+  if(echo.calledAt!==null&&!echo.answered&&time>=echo.calledAt+echoBeats[0]){
+    echo.answered=true;
+    tell('墙里也传来了三声吱吱。',2.15);
+  }
+  const cap=world.tableCap;
+  if(cap.rolledAt===null||cap.landed||time-cap.rolledAt<CAP_IMPACT) return;
+  cap.landed=true;
+  playTableCapImpact();
+  const target=point(cap.x,cap.z+CAP_TRAVEL*cap.direction);
+  if(distance(cat,target)>9.2) return;
+  cat.distraction={target,until:time+6.8,checking:false,kind:'cap'};
+  cat.repath=0;
+  if(cat.paw?.stage==='approach')cat.paw=null;
+}
 function updateCan() {
+  updateKitchenSecrets();
   const bell=world.bell;
   if(bell&&bell.pulled!==null&&!bell.rang&&time-bell.pulled>=2.8){
     bell.rang=true;
@@ -3387,7 +3467,7 @@ function followCanNoise(visible) {
   }
   if(!distraction.checking&&distance(cat,distraction.target)<.42){
     distraction.checking=true;
-    distraction.until=time+4.8;
+    distraction.until=time+(distraction.kind==='cap'?2.45:4.8);
   }
   cat.last=distraction.target;
   return true;
@@ -3510,7 +3590,7 @@ function updateCat(dt,sprint) {
   const visible=!aboveCat && !hidden && near<(player.low?5.4:8.1) &&
     (facing<(onTrail?1.35:1.04)||near<1.55) &&
     clearSight(cat,player,1.02,player.y+(player.low?.13:.26));
-  if(!visible&&!cat.paw&&onTrail&&cat.alert>.70) startCatPaw();
+  if(!visible&&!cat.paw&&cat.distraction?.kind!=='cap'&&onTrail&&cat.alert>.70) startCatPaw();
   if(updateCatPaw(dt,visible)) return;
   const distracted=followCanNoise(visible);
   const footSound=!aboveCat && !hidden && sprint && near<difficulty.hearing && clearSight(cat,player,.50,player.y+.13);
@@ -3591,7 +3671,7 @@ function updateCat(dt,sprint) {
   $('alert').classList.toggle('danger',!sheltered&&!aboveCat&&cat.phase==='hunt');
   $('alert').classList.toggle('searching',!sheltered&&!aboveCat&&cat.phase==='search');
   const lungeHint={brace:'猫压低了身子，往旁边躲！',dash:'猫扑过来了！',slide:'猫滑出去了',recover:'猫正在站稳'};
-  const status=sheltered?'在柜内 · 猫进不来':lungeHint[cat.lunge?.stage]??(distracted?(world.bell?'猫正在找瓶盖':'猫正在查看罐头'):aboveCat?'高处安全 · 猫在下面':cat.phase==='hunt'?'猫正在追你':
+  const status=sheltered?'在柜内 · 猫进不来':lungeHint[cat.lunge?.stage]??(distracted?(world.bell||cat.distraction?.kind==='cap'?'猫正在找瓶盖':'猫正在查看罐头'):aboveCat?'高处安全 · 猫在下面':cat.phase==='hunt'?'猫正在追你':
     cat.phase==='search'?(cat.search.stage==='intercept'?'猫绕向推车另一头':cat.search.stage==='guard'?'猫蹲在推车口':cat.search.stage==='listen'?'猫停下听动静':'猫正在搜查附近'):
     hidden?'你藏在阴影里':cat.phase==='investigate'?'猫正在查看动静':'猫没发现你');
   setText('alertText',status);
@@ -3792,8 +3872,9 @@ function updateGoals() {
   $('outsideWarning').hidden=!(cageRound&&time<cageRound.warningUntil);
   $('lockPrompt').hidden=Boolean(cageRound)||missing>0||!nearLockedDen();
   let hint='';
-  const climb=nearbyClimb(), bell=nearBell(), pan=panNear(), door=nearCabinetDoor(), can=door||pan||bell||nearbyCan();
-  if(can)setText('noiseAction',door?'撞开柜门':pan?'转动锅柄':bell?'拉动棉线':'推下空罐头');
+  const climb=nearbyClimb(), bell=nearBell(), pan=panNear(), door=nearCabinetDoor(), cap=nearTableCap();
+  const can=door||pan||bell||cap||nearbyCan();
+  if(can)setText('noiseAction',door?'撞开柜门':pan?'转动锅柄':bell?'拉动棉线':cap?'拨动瓶盖':'推下空罐头');
   $('climbPrompt').hidden=!climb;
   $('pushCanPrompt').hidden=!can;
   if(climb) setText('climbAction',climb.rail.rope?'抓住绳子':climb.up?'抓住爬架':'抓住下行爬架');
@@ -4256,9 +4337,11 @@ function sendCageWorld(now) {
     cat.x,cat.z,cat.yaw%TAU,cat.gait%TAU,cat.speed,cat.pawReady?(cat.paw?.stage==='reach'?7+cat.pawExtension:6):cat.lunge?({brace:2,dash:3,slide:4,recover:5})[cat.lunge.stage]:cat.phase==='hunt'?1:0];
   const pushedAt=world.can?.pushedAt;
   const can=pushedAt==null?undefined:Math.min(CAN_SETTLED,Math.round((time-pushedAt)*100)/100);
-  sendRoom({type:'view',round:cageRound.id,pose:pose.map(value=>Math.round(value*100)/100),can,course:world.course?[world.course.door,world.course.angle,world.course.wake!==null,world.course.spider.x,world.course.spider.y,world.course.spider.z]:undefined});
+  const tableCap=world.tableCap;
+  const cap=tableCap?.rolledAt==null?undefined:[tableCap.direction,Math.min(CAP_ROLL_TIME,time-tableCap.rolledAt)];
+  sendRoom({type:'view',round:cageRound.id,pose:pose.map(value=>Math.round(value*100)/100),can,cap,course:world.course?[world.course.door,world.course.angle,world.course.wake!==null,world.course.spider.x,world.course.spider.y,world.course.spider.z]:undefined});
 }
-function acceptCageWorld(pose,canElapsed,course) {
+function acceptCageWorld(pose,canElapsed,course,capMotion) {
   if(!Array.isArray(pose)||pose.length!==13||pose.some(value=>!Number.isFinite(value)||Math.abs(value)>120)) return;
   const can=world.can;
   if(can&&Number.isFinite(canElapsed)&&canElapsed>=0&&canElapsed<=CAN_SETTLED&&canElapsed>(can.remoteElapsed??-1)){
@@ -4268,6 +4351,15 @@ function acceptCageWorld(pose,canElapsed,course) {
   if(world.course&&Array.isArray(course)&&course.length===6&&[course[1],...course.slice(3)].every(n=>Number.isFinite(n)&&Math.abs(n)<32)){
     const [door,angle,awake,x,y,z]=course;
     Object.assign(world.course,{door,doorAngle:door?.23:0,angle,wake:awake?0:null});Object.assign(world.course.spider,{x,y,z});
+  }
+  const cap=world.tableCap;
+  if(cap&&Array.isArray(capMotion)&&capMotion.length===2){
+    const [direction,elapsed]=capMotion;
+    if((direction===1||direction===-1)&&Number.isFinite(elapsed)&&elapsed>=0&&elapsed<=CAP_ROLL_TIME&&elapsed>(cap.remoteElapsed??-1)){
+      if(cap.remoteElapsed!==null&&cap.remoteElapsed<CAP_IMPACT&&elapsed>=CAP_IMPACT) playTableCapImpact();
+      cap.direction=direction;
+      cap.remoteElapsed=elapsed;
+    }
   }
   cageWindowTarget=pose;
   if(!cageWindowPose) cageWindowPose=pose.slice();
@@ -4498,7 +4590,14 @@ function tauntSqueak(){
   if(time<player.squeakReady)return;
   player.squeakReady=time+.95;
   cat.bait={x:player.x,y:player.y,z:player.z,until:time+.65};
-  for(const [index,variation] of [4,0,2].entries()) playMouseSqueak(variation,index*.143);
+  for(const [index,variation] of [4,0,2].entries()) playMouseSqueak(variation,index*.118);
+  const echo=world.wallEcho;
+  if(echo&&player.y<.23&&distance(player,echo)<1.22&&Math.sin(player.yaw)<-.35&&
+      (echo.calledAt===null||time-echo.calledAt>=2.8)){
+    echo.calledAt=time;
+    echo.answered=false;
+    for(const [index,beat] of echoBeats.entries()) playMouseSqueak([1,3,0][index],beat);
+  }
 }
 function pulseSqueaks(count,onPulse) {
   const room=cageRoom, revision=++signalRevision;
@@ -4660,7 +4759,7 @@ function receiveCoop(message) {
       if(cageGuest.phase==='next'&&message.index===cageGuest.index+1&&levels[message.index]){
         enterOutsideView(message.index,true);
       }
-    } else if(message.type==='view') acceptCageWorld(message.pose,message.can,message.course);
+    } else if(message.type==='view') acceptCageWorld(message.pose,message.can,message.course,message.cap);
     else if(message.type==='signal') displayCageSignal(message.kind,message.count);
     else if(message.type==='replyAck') {
       const update=cageReplies.get(message.status)?.guest;
