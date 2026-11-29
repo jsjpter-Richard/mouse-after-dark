@@ -1103,23 +1103,19 @@ function initGL() {
         float pool=exp(-dot(ray,ray))*uDenGlow.z*(1.0-clamp(p.y*1.15,0.0,1.0));
         light+=vec3(1.43,0.77,0.26)*pool;
       }
-      float texture=0.96+0.12*noise(p*7.0)+0.08*(hash(floor(p*123.0))-0.5);
+      float texture=0.96+0.085*noise(p*4.4);
       if (uMaterial>0.5 && uMaterial<1.5) {
         vec2 tile=p.xz/1.28+vec2(0.5);
         vec2 edge=min(fract(tile),1.0-fract(tile));
-        float joints=smoothstep(0.009,0.031,min(edge.x,edge.y));
-        texture*=mix(0.42,0.86+0.27*hash(vec3(floor(tile),1.0)),joints);
-        texture*=0.93+0.2*noise(p*2.3);
+        float joints=smoothstep(0.006,0.042,min(edge.x,edge.y));
+        texture*=mix(0.66,0.95+0.09*hash(vec3(floor(tile),1.0)),joints);
+        texture*=0.96+0.11*noise(p*2.3);
       } else if (uMaterial>=1.5 && uMaterial<2.5) {
-        float across=abs(normal.x)>.65?p.y*.8+p.z*.22:p.y*.8+p.z;
-        float bend=noise(p*.85);
-        float grain=.5+.5*sin(across*34.0+5.0*bend+1.4*sin(p.x*1.8));
-        texture*=.83+.18*bend+.14*grain*grain;
-        light+=vec3(.09,.047,.014)*grain*key;
+        vec3 grainDirection=abs(normal.x)>.65?vec3(1.0,4.8,.76):vec3(.82,4.8,5.2);
+        float grain=noise(p*grainDirection+vec3(p.z*.17,0.0,0.0));
+        texture*=.94+.13*grain;
       } else if (uMaterial>=2.5 && uMaterial<3.5) {
-        float threads=sin(p.x*82.0)*sin(p.z*79.0);
-        float stripe=smoothstep(0.38,0.65,abs(sin(p.x*11.0)));
-        texture*=0.79+0.09*threads+0.20*stripe;
+        texture*=.91+.14*noise(p*3.0);
       }
       if (normal.y>0.6 && p.y<0.12) {
         vec2 uv=p.xz/vec2(uRoom.x*2.0,uRoom.y)+vec2(.5,0.);
@@ -1131,37 +1127,29 @@ function initGL() {
       vec3 base=mix(light*uColor*texture,uColor,uEmissive);
       if(uMaterial>.5 && uMaterial<1.5){
         vec3 halfDir=normalize(normalize(delta)+normalize(uEye-p));
-        base+=vec3(.22,.16,.095)*wash*pow(max(dot(normal,halfDir),0.),18.);
+        base+=vec3(.09,.072,.054)*wash*pow(max(dot(normal,halfDir),0.),9.);
       }
       if(uMaterial>4.5&&uMaterial<5.5){
         vec3 reflection=normalize(normalize(delta)+normalize(uEye-p));
-        float sheen=pow(max(dot(normal,reflection),0.0),14.0);
-        base+=vec3(.19,.22,.20)*(.20+.8*wash)*sheen;
+        float sheen=pow(max(dot(normal,reflection),0.0),10.0);
+        base+=vec3(.105,.122,.112)*(.15+.85*wash)*sheen;
       }
       if(uMaterial>7.5&&uMaterial<8.5){
-        float wave=sin(p.z*14.0+p.x*2.2-uFilmTime*2.2)+.5*sin(p.x*15.0+p.z*6.0+uFilmTime*1.2);
-        float crest=smoothstep(.70,1.40,wave);
-        float rim=max(smoothstep(.40,.50,abs(vLocal.x)),smoothstep(.42,.50,abs(vLocal.z)));
-        float grazing=1.0-abs(normalize(uEye-p).y);
-        base=mix(base,vec3(.075,.26,.30),rim*.56);
-        base+=vec3(.21,.43,.45)*(crest*.24+rim*.20)*(.48+.52*grazing);
+        float wave=noise(vec3(p.x*2.8+cos(uFilmTime*.62)*.55,p.z*4.1,sin(uFilmTime*.62)*.65));
+        float rim=max(smoothstep(.39,.50,abs(vLocal.x)),smoothstep(.42,.50,abs(vLocal.z)));
+        base=mix(base,vec3(.075,.26,.30),rim*.40);
+        base+=vec3(.11,.22,.23)*(.26*smoothstep(.36,.84,wave)+rim*.12);
       }
       if(uMaterial>8.5&&uMaterial<9.5){
-        float twist=atan(vLocal.z,vLocal.x)*2.0+p.y*55.0;
-        float braid=smoothstep(-.85,.35,sin(twist));
-        base*=mix(.71,1.18,braid);
+        float twist=atan(vLocal.z,vLocal.x)*2.0+p.y*40.0;
+        base*=.96+.09*sin(twist);
       }
       if(uMaterial>5.5&&uMaterial<6.5){
-        float along=-vLocal.z;
-        float stripe=smoothstep(.37,.85,cos(along*31.0));
-        base=mix(base,base*vec3(.61,.48,.42),stripe*.86);
-        base=mix(base,light*vec3(.90,.82,.68),smoothstep(.76,.88,along));
+        base=mix(base,base*vec3(.55,.47,.42),smoothstep(.49,.91,-vLocal.z)*.88);
       }
       if(uMaterial>6.5&&uMaterial<7.5){
-        float flowing=vLocal.z*20.0+3.2*vLocal.y*vLocal.y+
-          .50*sin(vLocal.y*12.0+vLocal.z*5.0);
-        float stripes=smoothstep(.56,.84,cos(flowing))*smoothstep(-.37,.02,vLocal.y);
-        base*=mix(vec3(1.0),vec3(.66,.48,.38),stripes*.84);
+        float coat=smoothstep(.12,.49,vLocal.y+.09*noise(vLocal*5.0));
+        base*=mix(vec3(1.0),vec3(.74,.63,.52),coat);
       }
       float depth=distance(vPosition,uEye);
       float haze=clamp(1.0-exp(-depth*depth*0.00155),0.0,0.66);
@@ -1195,7 +1183,7 @@ function initGL() {
   gl.enable(gl.DEPTH_TEST);
   gl.enableVertexAttribArray(shader.position);
   gl.enableVertexAttribArray(shader.normal);
-  meshes={flame:upload(flameVertices(12,8)),catTail:upload(catTailVertices()),cheese:upload(cheeseVertices()),box:upload(boxVertices()), sphere:upload(roundVertices(12,7)), tube:upload(tubeVertices(14,1)), cone:upload(tubeVertices(12,0)), drum:upload(tubeVertices(12,.79))};
+  meshes={flame:upload(flameVertices(12,8)),catTail:upload(tailVertices()),mouseTail:upload(tailVertices(true)),catEar:upload(catEarVertices(10,7)),cheese:upload(cheeseVertices()),box:upload(boxVertices()), sphere:upload(roundVertices(12,7)), tube:upload(tubeVertices(14,1)), cone:upload(tubeVertices(12,0)), drum:upload(tubeVertices(12,.79))};
 }
 function vertexData(target,position,normal) {
   target.push(...position,...normal);
@@ -1210,16 +1198,27 @@ function flameVertices(sides,rings){
   }
   return mesh;
 }
-function catTailVertices(){
-  const rings=15,sides=10,vertices=[];
+function catEarVertices(sides,rings){
+  const vertices=roundVertices(sides,rings);
+  for(let i=0;i<vertices.length;i+=6){
+    const rise=vertices[i+1]+.5;
+    vertices[i]*=1.3-.98*rise;
+    vertices[i+2]*=1.15-.72*rise;
+  }
+  return vertices;
+}
+function tailVertices(mouse=false){
+  const rings=mouse?12:15,sides=mouse?8:10,vertices=[];
   const ring=(i,j)=>{
     const t=i/rings,a=j/sides*TAU;
-    const slope=.80*t/.89, length=Math.hypot(1,slope);
-    const u=Math.cos(a),v=Math.sin(a);
-    const radius=i===rings?.005:mix(.122,.062,t);
-    const normal=[u,v/length,v*slope/length];
+    const rise=mouse?.063*t+.084*t*t:.22*t+.48*t*t;
+    const reach=mouse?.45:.91;
+    const normalSlope=(mouse?.063+.168*t:.22+.96*t)/reach;
+    const length=Math.hypot(1,normalSlope);
+    const radius=i===rings?.002:mouse?mix(.024,.008,t):mix(.115,.057,t);
+    const v=Math.sin(a),normal=[Math.cos(a),v/length,v*normalSlope/length];
     return {
-      position:[.12*t*t+radius*normal[0],.40*t*t+.27*t+radius*normal[1],-.89*t+radius*normal[2]],
+      position:[(mouse?.17:.085)*t*t+radius*normal[0],rise+radius*normal[1],-reach*t+radius*normal[2]],
       normal
     };
   };
@@ -2155,7 +2154,7 @@ function initSoftware() {
   if(!context) throw Error('Canvas unavailable');
   surface.hidden=false;
   software={
-    surface,context,geometry:{flame:flameVertices(8,5),catTail:catTailVertices(),cheese:cheeseVertices(),box:boxVertices(),sphere:roundVertices(8,5),tube:tubeVertices(9,1),cone:tubeVertices(8,0),drum:tubeVertices(8,.79)},
+    surface,context,geometry:{flame:flameVertices(8,5),catTail:tailVertices(),mouseTail:tailVertices(true),catEar:catEarVertices(8,5),cheese:cheeseVertices(),box:boxVertices(),sphere:roundVertices(8,5),tube:tubeVertices(9,1),cone:tubeVertices(8,0),drum:tubeVertices(8,.79)},
     objects:new WeakMap(),width:0,height:0,frame:null,pixels:null,depth:null
   };
 }
@@ -2293,7 +2292,7 @@ function softwareDraw(item) {
         for(let channel=0;channel<3;channel++)light[channel]+=art.lightColors[i*3+channel]*bounce;
       }
     }
-    const grit=material===2?.94+Math.sin(cx*2.1+cy*29.3+cz*12.7)*.065:1;
+    const grit=material===2?.985+Math.sin(cx*2.1+cy*4.2+cz*1.8)*.014:1;
     const dist=Math.hypot(ex-cx,ey-cy,ez-cz);
     const haze=Math.min(.66,1-Math.exp(-dist*dist*.00155))*(1-.45*glow);
     const base=item.color.map((channel,i)=>Math.round(clamp(mix(mix(channel*light[i]*grit,channel,glow),fog[i],haze),0,1)*255));
@@ -2333,8 +2332,7 @@ function softwareTriangle(a,b,c,fill,texture,base) {
       const tx=wx/1.28+.5,tz=wz/1.28+.5, ix=Math.floor(tx),iz=Math.floor(tz);
       const edge=Math.min(tx-ix,ix+1-tx,tz-iz,iz+1-tz);
       const hash=((Math.imul(ix,124683)^Math.imul(iz,453311))>>>2)%41;
-      const grit=1+((((Math.floor(wx*128)*15731)^(Math.floor(wz*128)*789221))&15)-7)*.008;
-      let value=texture===1?(.42+clamp((edge-.009)*46,0,1)*(.45+hash*.006))*grit:.79+grit*.09+(Math.abs(Math.sin(wx*11))>.53?.12:0);
+      let value=texture===1?.66+clamp((edge-.006)*28,0,1)*(.29+hash*.002):.96+.04*Math.sin(wx*2.1+wz*.83);
       if(texture===1){
         const ix=clamp(Math.floor((wx+room)*shadeSize/level.width),0,shadeSize-1);
         const iz=clamp(Math.floor(wz*shadeSize/world.level.depth),0,shadeSize-1);
@@ -2484,26 +2482,25 @@ function setupCat() {
   catShapes=[];
   catAnimation.pace=0;
   catAnimation.crouch=0;
-  const fur='d49050', dark='a35d38', stripe='854626', white='eed9b9';
-  catPart('sphere',fur,0,.77,-.02,.80,.88,1.57,{material:7});
-  catPart('sphere','c78750',0,.79,-.48,.72,.76,.75,{material:7});
-  catPart('sphere',fur,0,.88,.42,.72,.84,.79,{material:7});
-  catPart('sphere',white,0,.79,.68,.54,.53,.53);
-  catPart('sphere',fur,0,1.155,.77,.76,.68,.67);
+  const fur='b97b4f',gold='c58c5d',cream='e1c4a0',brown='805437';
+  catPart('sphere',fur,0,.76,-.124,.72,.77,1.60,{material:7});
+  catPart('sphere','ae724b',0,.77,-.48,.724,.71,.77,{material:7});
+  catPart('sphere',gold,0,.87,.42,.67,.76,.80,{material:7});
+  catPart('sphere',cream,0,.733,.60,.48,.55,.44);
+  catPart('sphere',gold,0,1.096,.76,.675,.59,.63,{material:7});
+  catPart('sphere',cream,0,.929,.983,.32,.15,.26);
   for(const side of [-1,1]) {
-    catPart('cone',dark,side*.252,1.57,.72,.30,.48,.32,{roll:side*-.31});
-    catPart('sphere',stripe,side*.112,1.399,.932,.068,.16,.084,{roll:side*.43});
-    catPart('sphere',white,side*.207,1.277,1.025,.17,.045,.085,{roll:side*.13});
-    catPart('cone','de9d87',side*.273,1.57,.855,.155,.29,.08,{roll:side*-.31});
-    catPart('sphere','352d28',side*.188,1.222,1.041,.206,.143,.073);
-    catPart('sphere','b5cb83',side*.185,1.228,1.073,.130,.100,.038,{glow:.78,blink:true});
-    catPart('sphere','2a2724',side*.185,1.228,1.095,.028,.084,.017,{glow:.40,blink:true});
-    catPart('sphere',white,side*.109,1.055,1.065,.244,.204,.16);
-    for(let i=0;i<3;i++) catPart('box','b8a79a',side*.256,1.055+(i-1)*.035,1.11,.30,.009,.01,{roll:side*(i-1)*.16});
-
+    catPart('catEar',brown,side*.229,1.45,.71,.294,.405,.243,{roll:side*-.29,ear:side});
+    catPart('catEar','bb8c7d',side*.237,1.464,.813,.170,.27,.036,{roll:side*-.29,ear:side});
+    catPart('sphere','b07b56',side*.168,1.189,1.014,.219,.101,.125,{roll:side*.16});
+    catPart('sphere','483a2f',side*.175,1.133,1.036,.166,.131,.109);
+    catPart('sphere','c0b16e',side*.175,1.135,1.076,.128,.106,.059,{glow:.46,blink:true});
+    catPart('sphere','251f1c',side*.175,1.135,1.103,.039,.087,.022,{glow:.16,blink:true});
+    catPart('sphere','e8d4a8',side*.175-.023,1.156,1.111,.023,.019,.012,{glow:.66,blink:true});
+    catPart('sphere','dcb491',side*.228,1.001,.905,.23,.187,.32);
+    catPart('sphere',cream,side*.099,.995,1.053,.239,.164,.249);
   }
-  catPart('sphere','bd8179',0,1.104,1.164,.139,.085,.062);
-
+  catPart('sphere','8d564e',0,1.029,1.176,.119,.063,.064);
 }
 function setView(x,y,z,yaw,pitch) {
   const sin=Math.sin(yaw), cos=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
@@ -2551,33 +2548,49 @@ function drawCat(actor, animationTime, dt) {
   const blinkPhase=(animationTime+.4)%4.7;
   const lids=blinkPhase<.16?1-.95*Math.sin(blinkPhase*Math.PI/.16):1;
   const at=(x,z)=>[actor.x+x*cosine+z*sine,actor.z-x*sine+z*cosine];
+  const headOffset=bob+breath-prowl;
 
   for(const part of catShapes) {
     const [x,z]=at(part.x,part.z);
     const height=part.y+bob+breath-prowl*(part.z>.38?1:.68);
     const scale=part.blink?[part.scale[0],part.scale[1]*lids,part.scale[2]]:part.scale;
     const pitch=part.z>.38?prowl*.23+.03*bob:0;
-    draw({...part, matrix:model(x,height,z,scale,actor.yaw,pitch,part.roll||0)});
+    const earTurn=part.ear?part.ear*(.06+.08*Math.sin(animationTime*2.4+part.ear)):0;
+    draw({...part,scale,matrix:model(x,height,z,scale,actor.yaw,pitch,(part.roll||0)+earTurn)});
   }
   for(const side of [-1,1])for(const front of [false,true]){
     const offset=front?0:Math.PI-rush*.85;
     const phase=actor.gait+(side===1?offset:Math.PI+offset);
     const stride=Math.sin(phase)*Math.min(pace*.082,.31);
     const lift=Math.max(0,Math.cos(phase))*Math.min(pace*.035,.16);
-    const legX=side*.247, hipZ=front?.43:-.47;
-    const hipY=(front?.69:.63)+bob-prowl*(front?.90:.42);
-    const footZ=hipZ+stride+(front?.035:-.065);
-    const midY=(hipY+.14+lift)*.5, midZ=(hipZ+footZ)*.5;
-    const [x,z]=at(legX,midZ);
-    const bend=Math.atan2(hipZ-footZ,Math.max(.1,hipY-.14-lift));
-    const length=Math.hypot(hipY-.14-lift,hipZ-footZ)+.18;
-    draw(element('sphere',front?'cf925a':'ba7e53',x,midY,z,.215,length,.24,{yaw:actor.yaw,pitch:bend}));
+    const legX=side*.244, hipZ=front?.43:-.49;
+    const hipY=(front?.73:.66)+bob-prowl*(front?.90:.48);
+    const footZ=hipZ+stride+(front?.072:-.058);
+    const kneeZ=mix(hipZ,footZ,.52)+(front?-.032:.12);
+    const kneeY=mix(hipY,.10+lift,front?.47:.54);
+    const footY=.093+lift;
+    const joint=(y,z)=>{const [wx,wz]=at(legX,z);return [wx,y,wz];};
+    const knee=joint(kneeY,kneeZ);
+    animalSegment('sphere',front?'bd875b':'b07a54',joint(hipY,hipZ),knee,front?.20:.28,front?.24:.31,.12);
+    animalSegment('sphere','bf936b',knee,joint(footY,footZ),.142,.18,.094);
     const [px,pz]=at(legX,footZ+.06);
-    draw(element('sphere','e1cfb1',px,.111+lift,pz,.23,.16,.31,{yaw:actor.yaw,pitch:-lift}));
+    draw(element('sphere','dec4a5',px,footY,pz,.228,.157,.29,{yaw:actor.yaw,pitch:-lift}));
   }
-  const tailYaw=actor.yaw+Math.sin(animationTime*2.8)*mix(.23,.11,rush);
-  draw(element('catTail','ce8a4f',actor.x-sine*.67,.79+bob-prowl*.68,actor.z-cosine*.67,
-    1,.98-rush*.22,1,{yaw:tailYaw,material:6}));
+  if(!software&&Math.hypot(view.position[0]-actor.x,view.position[2]-actor.z)<3.8){
+    const face=(x,y,z)=>{const [wx,wz]=at(x,z);return [wx,y+headOffset,wz];};
+    for(const side of [-1,1])for(let i=-1;i<=1;i++)
+      animalSegment('tube','b59d83',face(side*.138,1.017+i*.022,1.16),
+        face(side*(.380-.024*Math.abs(i)),1.010+i*.073,1.18-.03*i),.006,.006,0);
+  }
+  const tailYaw=actor.yaw+Math.sin(animationTime*2.8)*mix(.22,.10,rush);
+  draw(element('catTail','b87c50',actor.x-sine*.67,.79+bob-prowl*.68,actor.z-cosine*.67,
+    1,.88-rush*.31,1,{yaw:tailYaw,material:6}));
+}
+function animalSegment(type,color,from,to,w,d,overlap){
+  const [x,y,z]=from, [dx,dy,dz]=to.map((end,i)=>end-from[i]);
+  const horizontal=Math.hypot(dx,dz);
+  draw(element(type,color,x+dx*.5,y+dy*.5,z+dz*.5,w,Math.hypot(horizontal,dy)+overlap,d,
+    {yaw:Math.atan2(dx,dz),pitch:Math.atan2(horizontal,dy)}));
 }
 function drawFoodModel(food,scale=1) {
   const {x,y,z,name,color}=food;
@@ -2616,9 +2629,9 @@ function drawWater(filmTime) {
     const phase=(i/13+filmTime*.085)%1;
     const z=water.z+(phase-.5)*(water.d-.15);
     const x=water.x+Math.sin(i*4.31+filmTime*.72)*1.1;
-    const width=.09+Math.pow(Math.sin(phase*Math.PI),2)*(i%4)*.23;
-    draw(element('box',i%3===0?'a0d8d4':'4f98a3',x,water.y+.007,z,width,.006,.009,
-      {yaw:.12*Math.sin(i*2.1+filmTime),glow:.47}));
+    const width=.12+Math.pow(Math.sin(phase*Math.PI),2)*(i%4)*.19;
+    draw(element('box',i%3===0?'74aaa8':'4f9097',x,water.y+.007,z,width,.006,.009,
+      {yaw:.16*Math.sin(i*2.1+filmTime*.63),glow:.23}));
   }
 }
 const CAN_DROP_START=.28, CAN_IMPACT=.84, CAN_SETTLED=1.34;
@@ -2722,7 +2735,7 @@ function render(dt, filmTime) {
     gl.uniform2f(shader.CabinetLight,cabinetFade,crack);
     gl.uniform4fv(shader.RoomLight,roomArt[level.scene].lightPositions);
     gl.uniform3fv(shader.RoomTint,art?.lightColors??noRoomLights);
-    gl.uniform1f(shader.FilmTime,filmTime%180);
+    gl.uniform1f(shader.FilmTime,filmTime%(TAU/.62));
     gl.uniform3fv(shader.Fog,fog);
     gl.uniform2f(shader.Room,level.width/2,level.depth);
     gl.uniform3f(shader.Cat,actor.x,actor.z,1);
@@ -2738,8 +2751,8 @@ function render(dt, filmTime) {
     for(const side of [-1,1]){
       const y=player.y+player.eye-.15+Math.sin(player.gait+side*.8)*.021;
       const z=rope.z-Math.cos(rope.face)*.034;
-      draw(element('sphere','a99175',rope.x+side*.041,y,z,.052,.059,.066,{roll:side*.34}));
-      for(let digit=0;digit<3;digit++)draw(element('sphere','e1a697',
+      draw(element('sphere',mouseCoat.back,rope.x+side*.041,y,z,.052,.059,.066,{roll:side*.34}));
+      for(let digit=0;digit<3;digit++)draw(element('sphere',mouseCoat.paw,
         rope.x+side*(.016+digit*.009),y+.015-digit*.006,z-.018*Math.cos(rope.face),
         .018,.020,.029,{roll:side*.15}));
     }
@@ -2757,9 +2770,9 @@ function render(dt, filmTime) {
   }
   if(inCage){
     drawCageGrate(world.home.x,world.home.z,cageGuest.open?.58:0);
-    if(cageWindowPose) drawCageGuestMouse(cageWindowPose,filmTime);
+    if(cageWindowPose) drawMouse(...cageWindowPose.slice(0,7),filmTime);
   } else {
-    if(coopHost()) drawCageBars();
+    if(coopHost()) drawCageBars(filmTime);
     else drawDenLock();
     for(const food of world.food) drawFood(food);
   }
@@ -2783,9 +2796,9 @@ function drawEffects(dt,filmTime) {
     for(const side of [-1,1]){
       const x=w*(.5+side*(.16-.07*extend)), y=h*(1.08-.35*extend);
       paint.save();paint.translate(x,y);paint.rotate(side*.38);
-      paint.fillStyle='#6b5446';
+      paint.fillStyle='#'+mouseCoat.back;
       paint.beginPath();paint.ellipse(0,h*.06,h*.030,h*.11,0,0,TAU);paint.fill();
-      paint.fillStyle='#9b7466';
+      paint.fillStyle='#'+mouseCoat.paw;
       paint.beginPath();paint.ellipse(0,0,h*.035,h*.045,0,0,TAU);paint.fill();
       for(let i=-1;i<=1;i++){
         paint.beginPath();paint.ellipse(i*h*.017,-h*.029,h*.009,h*.02,0,0,TAU);paint.fill();
@@ -2825,9 +2838,9 @@ function drawEffects(dt,filmTime) {
       if(gesture&&cageRound.pawCount===1&&side===-1) continue;
       const y=gesture?h-size*.72:gripping?h-size*(.88+step*.36):h+size*.28+(player.low?step*.22:step*.42)*size;
       paint.save();paint.translate(w*.5+side*size*.94,y);paint.rotate(side*-.24);
-      paint.fillStyle='#766763';
+      paint.fillStyle='#'+mouseCoat.back;
       paint.beginPath();paint.ellipse(0,-size*.1,size*.27,size*.42,0,0,TAU);paint.fill();
-      paint.fillStyle='#bc938c';
+      paint.fillStyle='#'+mouseCoat.paw;
       paint.beginPath();paint.ellipse(0,-size*.46,size*.25,size*.25,0,0,TAU);paint.fill();
       for(let i=-1;i<=1;i++){
         paint.beginPath();paint.ellipse(i*size*.13,-size*(.62-Math.abs(i)*.06),size*.063,size*.15,i*.17,0,TAU);paint.fill();
@@ -4121,46 +4134,60 @@ function drawGuestWindow(dt,filmTime) {
   }
   render(dt,filmTime);
 }
-function drawCageGuestMouse(pose,filmTime) {
-  const [x,y,z,yaw,eye,gait,paws]=pose;
+const mouseCoat={back:'927b6d',face:'ad9280',chin:'d3bc9f',ear:'ba8e83',paw:'c49b8d',nose:'ac766d'};
+function drawMouse(x,y,z,yaw,eye,gait,paws,filmTime){
   const cosine=Math.cos(yaw),sine=Math.sin(yaw);
-  const movingBody=.012*Math.sin(gait*2);
   const standing=paws>0;
-  const part=(color,ox,oy,oz,w,h,d)=>{
-    draw(element('sphere',color,x+ox*cosine+oz*sine,y+oy+movingBody,z-ox*sine+oz*cosine,w,h,d,{yaw}));
+  const bob=standing?.006*Math.sin(filmTime*4):.009*Math.sin(gait*2);
+  const at=(ox,oy,oz)=>[x+ox*cosine+oz*sine,y+oy+bob,z-ox*sine+oz*cosine];
+  const part=(type,color,ox,oy,oz,w,h,d,options={})=>{
+    draw(element(type,color,...at(ox,oy,oz),w,h,d,{yaw,...options}));
   };
-  const headHeight=standing?.32:eye*.72;
-  part('9d7c69',0,standing?.16:.115,-.048,.233,standing?.269:.17,standing?.191:.318);
-  part('bd9980',0,headHeight,.074,.196,.154,.173);
-  part('deb4a2',0,headHeight-.035,.17,.054,.043,.041);
+  const head=standing?.342:eye*.65+.025;
+  const fore=standing?.060:.093;
+  part('sphere',mouseCoat.back,0,standing?.172:.105,-.055,.242,standing?.286:.192,standing?.206:.34);
+  part('sphere',mouseCoat.chin,0,standing?.176:.073,.013,.163,standing?.223:.115,.132);
+  part('sphere',mouseCoat.face,0,head,fore,.205,.168,.198);
+  part('sphere',mouseCoat.chin,0,head-.038,fore+.075,.131,.111,.144);
+  part('sphere',mouseCoat.nose,0,head-.027,fore+.147,.056,.039,.044);
+  const blink=(filmTime+1.1)%5.1;
+  const eyelid=.18+.82*clamp(Math.abs(blink-.07)/.07,0,1);
   for(const side of [-1,1]){
-    part('cc9587',side*.069,headHeight+.065,.044,.077,.08,.035);
-    part('2d2924',side*.051,headHeight+.015,.138,.025,.024,.02);
-    part('c89c86',side*.096,standing&&((side>0)||(paws===2))?headHeight+.073:.05,
-      standing?.015:.09+Math.sin(gait+side*1.57)*.044,.057,.061,.076);
+    part('sphere',mouseCoat.face,side*.083,head+.063,fore-.045,.113,.135,.050,{roll:side*-.20});
+    part('sphere',mouseCoat.ear,side*.085,head+.066,fore-.024,.079,.098,.028,{roll:side*-.20});
+    part('sphere','302725',side*.071,head+.012,fore+.071,.041,.047*eyelid,.044);
+    if(!software)
+      part('sphere','dac4a7',side*.070-.008,head+.021,fore+.092,.011,.012*eyelid,.010,{glow:.28});
+    const phase=Math.sin(gait+side*Math.PI*.5);
+    part('sphere',mouseCoat.paw,side*.087,.032,-.12-(standing?0:phase*.04),.073,.045,.108);
+    const raised=standing&&(side>0||paws===2);
+    const palm=raised?[side*.176,head+.036,fore+.028]:
+      [side*.095,.046,standing?.095:.092+phase*.047];
+    animalSegment('sphere',mouseCoat.face,at(side*.083,standing?.236:.108,fore-.020),
+      at(...palm),.058,.059,.06);
+    part('sphere',mouseCoat.paw,...palm,.061,.057,.075,{roll:side*.27});
+    if(!software&&Math.hypot(view.position[0]-x,view.position[2]-z)<1.7){
+      for(const spread of [-1,1]){
+        animalSegment('tube','a89781',at(side*.044,head-.035,fore+.121),
+          at(side*.145,head-.032+spread*.022,fore+.152),.0028,.0028,0);
+      }
+    }
   }
-  for(let i=0;i<4;i++) part('b08173',Math.sin(filmTime*3-i*.26)*i*.012,.055,-.19-i*.045,.04-i*.004,.04-i*.004,.07);
+  part('mouseTail',mouseCoat.paw,0,standing?.078:.050,-.175,1,1,1,
+    {yaw:yaw+.16*Math.sin(filmTime*2.5+gait*.25),roll:.10});
 }
 function drawCageGrate(x,z,rise) {
   for(let i=-2;i<=2;i++) draw(element('box','77847a',x+i*.135,.25+rise,z-.21,.026,.51,.045));
   for(const y of [.06,.42]) draw(element('box','555f55',x,y+rise,z-.215,.66,.032,.05));
 }
 
-function drawCageBars() {
+function drawCageBars(filmTime) {
   const {x,z}=world.home;
   const rise=world.lock.openedAt===null?0:.58*clamp((time-world.lock.openedAt)/.4,0,1);
   if(!cageRound.escaped) {
     const {cols,position}=cageRound;
     const mx=x+(position%cols-(cols-1)/2)*.039;
-    const mz=z+.063;
-    draw(element('sphere','91776a',mx,.114,mz+.078,.225,.187,.218));
-    draw(element('sphere','b89a80',mx,.177,mz,.191,.154,.147));
-    for(const side of [-1,1]){
-      const sx=mx+side*.066;
-      draw(element('sphere','c6968c',sx,.248,mz+.016,.068,.076,.032));
-      draw(element('sphere','302d26',mx+side*.036,.195,mz-.066,.023,.027,.018));
-    }
-    draw(element('sphere','de9e93',mx,.158,mz-.082,.045,.035,.027));
+    drawMouse(mx,0,z+.08,Math.PI,.27,0,0,filmTime);
   }
   drawCageGrate(x,z,rise);
   draw(element('box','525b50',x+.68,.31,z-.30,.16,.18,.125));
@@ -4523,14 +4550,17 @@ function drawSignalMouse(paws=0) {
     ellipse('#9e8572',70+side*13,27,8,9);
     ellipse('#c69488',70+side*13,26,5,6);
   }
-  ellipse('#a58c75',70,57,18,18);ellipse('#c7ad91',70,59,11,11);
-  ellipse('#af947d',70,40,18,15);ellipse('#e2c5a5',70,47,10,6);
-  ellipse('#c68b80',70,45,3.2,2.4);
-  ellipse('#201f19',62,39,2.2,2.8);ellipse('#201f19',78,39,2.2,2.8);
-  for(const side of [-1,1]) {
+  ellipse('#'+mouseCoat.back,70,57,18,18);
+  ellipse('#'+mouseCoat.chin,70,59,11,11);
+  ellipse('#'+mouseCoat.face,70,40,18,15);
+  ellipse('#'+mouseCoat.chin,70,47,10,6);
+  ellipse('#'+mouseCoat.nose,70,45,3.2,2.4);
+  for(const side of [-1,1]){
+    ellipse('#302725',70+side*8,39,2.7,3.1);
+    ellipse('#dac4a7',69+side*8,38,1,1);
     const up=paws===2||(paws===1&&side===1);
-    ellipse('#9e8571',70+side*(up?20:14),up?45:57,4,up?12:9,-side*.40);
-    ellipse('#d8a79c',70+side*(up?24:14),up?35:61,4,4);
+    ellipse('#'+mouseCoat.face,70+side*(up?20:14),up?45:57,4,up?12:9,-side*.40);
+    ellipse('#'+mouseCoat.paw,70+side*(up?24:14),up?35:61,4,4);
   }
   const width=2;
   context.fillStyle='#6c7872';
