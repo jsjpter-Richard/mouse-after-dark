@@ -31,8 +31,29 @@ kbd{display:inline-block;min-width:21px;text-align:center;background:#e9e8d31a;b
 #abilities{position:absolute;bottom:clamp(14px,2.5vw,33px);left:clamp(12px,2.5vw,35px);right:clamp(12px,2.5vw,35px);display:flex;justify-content:space-between;align-items:flex-end;gap:10px;color:#f4eedc}.ability{padding:8px 10px;background:var(--glass);border:1px solid var(--line);border-radius:5px;font-size:12px;min-width:106px}.ability .bar{margin-top:6px}#staminaFill{background:#b1cab1}#sniffFill{background:#efc87c}#stance{align-self:flex-end;font-size:11px;color:#dfe3d1;text-shadow:0 1px 6px #000;padding-bottom:6px}
 .marker{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;color:#ffdc91;text-shadow:0 2px 8px #000;padding:4px 8px;border:1px solid #ffce7480;border-radius:4px;background:#191c14cf;white-space:nowrap}.marker.home{color:#bde6c1;border-color:#a7e7b37a}
 #modal{position:absolute;inset:0;display:grid;place-items:center;background:#091211c7;padding:20px}.dialog{width:min(410px,100%);background:#152320;border:1px solid var(--line);padding:clamp(20px,5vw,38px);border-radius:8px;box-shadow:0 18px 80px #0008}.dialog h2{font-size:clamp(30px,5vw,43px);margin:11px 0}.dialog p{font-size:14px;line-height:1.65;color:#d1d8cb;margin-bottom:20px}.dialog-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.dialog .primary span{margin-left:16px}
-#touch{display:none;position:absolute;bottom:21px;left:16px;right:16px;pointer-events:none;justify-content:space-between;align-items:end;gap:10px}.touch-group{display:grid;grid-template-columns:repeat(3,44px);gap:3px}.touch-actions{grid-template-columns:repeat(2,47px)}.touch-button{pointer-events:auto;touch-action:none;min-height:42px;border:1px solid #f2ead057;border-radius:6px;background:#162320d9;color:var(--paper);font-weight:650;font-size:13px}.touch-button:active{background:#8e6335}.touch-button.up{grid-column:2}.touch-button.left{grid-column:1}
-@media (pointer:coarse){#hud #touch{display:flex}#abilities{bottom:119px}#touchHelp{display:block}.controls-list{display:none}}
+#touch{--stick-size:110px;display:none;position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));pointer-events:none;justify-content:space-between;align-items:end;gap:12px}
+#moveStick{width:var(--stick-size);height:var(--stick-size);border:1px solid #e9d8b777;border-radius:50%;background:#14221cc9;display:grid;place-items:center;pointer-events:auto;touch-action:none;position:relative}
+#moveStick::before{content:"";position:absolute;inset:13%;border:1px dashed #e9d8b743;border-radius:50%;pointer-events:none}
+#stickKnob{width:41%;height:41%;border:1px solid #f3d39b9c;border-radius:50%;background:#776140;box-shadow:0 3px 10px #0008;pointer-events:none;transform:translate(var(--stick-x,0px),var(--stick-y,0px))}
+#moveStick[data-held] #stickKnob{background:#ad8247}
+.touch-actions{display:grid;grid-template-columns:repeat(2,minmax(48px,1fr));gap:6px}.touch-button{pointer-events:auto;touch-action:none;min-height:46px;border:1px solid #f2ead057;border-radius:8px;background:#162320d9;color:var(--paper);font-weight:650;font-size:13px}.touch-button:active,.touch-button[data-held]{background:#8e6335}
+button,#world,#hud,#cageScreen,#modal,#lockScreen,#denEnding{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#lockScreen input,#denEnding input{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+#tools button,.dialog-actions button,.cage-actions button{touch-action:manipulation}
+#denActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (pointer:coarse){
+  #hud #touch{display:flex}
+  #abilities{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 122px)}
+  #touchHelp{display:block}.controls-list{display:none}
+  #tools{top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+  #tools button{min-height:42px}
+  #hud header{top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
+}
+@media (pointer:coarse) and (max-height:520px){
+  #touch{--stick-size:94px;bottom:max(10px,env(safe-area-inset-bottom))}
+  #abilities{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 102px)}
+  .touch-button{min-height:42px}
+}
 @media (max-width:560px){#menu{background:linear-gradient(90deg,#0c1917e8,#0c19178c 69%,#0c191739)}#sceneLabel{display:none}#alert{top:121px}#abilities{gap:5px}.ability{min-width:90px;font-size:11px}#stance{font-size:10px}}
 @media (max-height:480px){#menu{align-items:start}.controls-list{margin-top:16px}.intro h1{margin-top:10px}#menu .primary{margin-top:13px}#lead{line-height:1.5}}
 
@@ -82,7 +103,7 @@ kbd{display:inline-block;min-width:21px;text-align:center;background:#e9e8d31a;b
 #ownCodeDetails textarea{margin-top:4px}
 #coopSignals{position:absolute;left:50%;top:calc(50% + 38px);transform:translateX(-50%);max-width:calc(100vw - 22px);width:max-content;padding:9px 11px;background:#111d18ef;border:1px solid #d5c29875;border-radius:6px;pointer-events:auto;display:grid;gap:7px;text-align:center;color:#ffe2a8;font-size:12px}
 #coopSignalButtons{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}#coopSignalButtons button{min-width:34px;padding:0 5px}#coopSignalButtons button:first-child,#coopSignalButtons button:nth-child(2){padding:0 8px}
-#guestConnected{color:#b9dbc1;font-size:11px;font-weight:660}#endCoop{white-space:nowrap}
+#guestConnected{color:#b9dbc1;font-size:11px;font-weight:660}#gameMenu{white-space:nowrap}
 #cageScreen{position:absolute;inset:0;z-index:4;overflow:auto;background:radial-gradient(ellipse at 18% 14%,#29382b,#121e1b 58%,#0d1716);color:#f4ecd7}
 .cage-shell{margin:auto;max-width:1080px;padding:clamp(16px,5vw,52px)}.cage-top{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}.cage-top h2{font-size:clamp(30px,5vw,53px);margin-top:8px;line-height:1.1}.cage-actions{display:flex;flex-wrap:wrap;gap:6px}
 .cage-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start}.cage-side{display:grid;gap:14px}
@@ -145,7 +166,15 @@ kbd{display:inline-block;min-width:21px;text-align:center;background:#e9e8d31a;b
 
 #cageFeedback:not(:empty){margin-top:10px;color:#ffcdab}#cageNotice{position:sticky;bottom:8px;padding:12px 13px;margin-top:12px;background:#253a2e;border:1px solid #b9c5a25c;border-radius:6px;font-weight:680;font-size:14px}
 @media(max-width:660px){.cage-layout{grid-template-columns:1fr}.cage-top{align-items:start}.cage-top h2{font-size:30px}.cage-actions{justify-content:flex-end}.maze-grid{max-width:330px}.cage-shell{padding:15px}}
-@media (max-width:560px){#endCoop{position:absolute;right:0;top:41px}.coop-playing #hud header{min-width:0;max-width:calc(100vw - 132px)}.coop-playing #alert{top:170px}}
+@media (max-width:560px){
+  #hud header{min-width:0;max-width:min(53vw,243px);padding:10px 12px;gap:5px}
+  #tools{display:grid;grid-template-columns:repeat(2,max-content);gap:5px}
+  #gameMenu{grid-column:1/-1;grid-row:1}
+  #alert,.coop-playing #alert{left:auto;right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 99px);width:min(37vw,138px);transform:none}
+}
+@media (pointer:coarse) and (max-height:480px){
+  #hud header{gap:4px;padding:8px 10px}#hud header #task{display:none}
+}
 @media(max-height:560px){#coopLobby{place-items:start center}}
 .language-picker{display:flex;gap:5px;margin-top:18px}
 .language-picker .utility{min-height:32px;padding:0 10px}
@@ -207,14 +236,14 @@ html[lang=en] #coopLobby{align-items:safe center}
     <div class="mode-actions"><button id="start" class="primary">单人游戏 <span aria-hidden="true">→</span></button><button id="visitDen" class="utility">我的小窝</button><button id="openCoop" class="utility">联机双人</button></div>
     <label class="level-picker" for="startLevel">起始关卡 <select id="startLevel"><option value="0">第 1 关 · 厨房</option><option value="1">第 2 关 · 储藏室</option><option value="2">第 3 关 · 水槽</option><option value="3">第 4 关 · 洗衣房</option></select></label>
     <div class="controls-list"><div><kbd>WASD</kbd> 移动</div><div>鼠标 / 拖动 转视角</div><div><kbd>C</kbd> 贴地潜行</div><div><kbd>Q</kbd> 嗅闻</div><div><kbd>Space</kbd> 跳跃</div><div><kbd>Shift</kbd> 冲刺</div></div>
-    <p id="touchHelp">拖动画面转视角，点方向键移动。</p>
+    <p id="touchHelp">左手拖动摇杆移动，右手拖动画面转向。</p>
     <div class="language-picker" role="group" aria-label="语言"><button type="button" class="utility" data-language="zh" lang="zh-CN" aria-pressed="true">中文</button><button type="button" class="utility" data-language="en" lang="en" aria-pressed="false">English</button></div>
   </div>
   <div id="sceneLabel"><span class="chapter">CHAPTER 01</span><span id="sceneName">灯熄后的厨房</span></div>
 </section>
 <div id="hud" hidden>
   <header><span class="chapter" id="chapter"></span><strong id="levelName"></strong><span id="task"></span><div id="progress"></div><div id="clues"><span id="clueHeading">数字线索</span><span id="clueDigits"></span></div><span id="guestConnected" hidden>联机 · 笼外</span></header>
-  <div id="tools"><button id="audio" class="utility" aria-label="切换音效" aria-pressed="true">音效 开</button><button id="pause" class="utility">暂停</button><button id="endCoop" class="utility" hidden>退出联机</button></div>
+  <div id="tools"><button id="audio" class="utility" aria-label="切换音效" aria-pressed="true">音效 开</button><button id="pause" class="utility">暂停</button><button id="gameMenu" class="utility">主菜单</button></div>
   <div id="alert"><span id="alertText">猫没发现你</span><span class="bar"><i id="alertFill"></i></span></div>
   <span id="crosshair"></span><p id="prompt" hidden></p><button id="lockPrompt" type="button" hidden><kbd>E</kbd> 打开密码锁</button><button id="climbPrompt" type="button" hidden><kbd>F</kbd><span id="climbAction">抓住爬架</span></button><button id="pushCanPrompt" type="button" hidden><kbd>E</kbd><span id="noiseAction">推下空罐头</span></button><p id="toast" role="status" hidden></p>
   <div id="markers"></div>
@@ -231,12 +260,12 @@ html[lang=en] #coopLobby{align-items:safe center}
   </div>
   <div id="abilities"><div class="ability"><span id="sniffLabel">Q · 嗅闻</span><span class="bar"><i id="sniffFill"></i></span></div><div id="stance">慢走 · C 潜行</div><div class="ability">体力<span class="bar"><i id="staminaFill"></i></span></div></div>
   <div id="touch" aria-label="触屏控制">
-    <div class="touch-group"><button class="touch-button up" data-key="KeyW" aria-label="向前">▲</button><button class="touch-button left" data-key="KeyA" aria-label="向左">◀</button><button class="touch-button" data-key="KeyS" aria-label="向后">▼</button><button class="touch-button" data-key="KeyD" aria-label="向右">▶</button></div>
-    <div class="touch-group touch-actions"><button class="touch-button" data-key="KeyQ">嗅闻</button><button class="touch-button" data-key="KeyC">潜行</button><button class="touch-button" data-key="Space">跳跃</button><button class="touch-button" data-key="ShiftLeft">冲刺</button></div>
+    <div id="moveStick" role="group" aria-label="移动摇杆"><div id="stickKnob" aria-hidden="true"></div></div>
+    <div class="touch-actions"><button class="touch-button" data-key="KeyQ">嗅闻</button><button class="touch-button" data-key="KeyC">潜行</button><button class="touch-button" data-key="Space">跳跃</button><button id="touchSprint" class="touch-button" data-key="ShiftLeft">冲刺</button></div>
   </div>
 </div>
-<section id="denEnding" aria-labelledby="denTitle" hidden><div><h2 id="denTitle"></h2><p id="denCopy"></p></div><label id="denNameLabel" hidden>小窝名字 <input id="denName" maxlength="24" autocomplete="off"></label><button id="denContinue" class="primary" type="button"></button></section>
-<div id="modal" hidden><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="stamp" id="modalTag"></div><h2 id="modalTitle"></h2><p id="modalCopy"></p><div class="dialog-actions"><button id="modalAction" class="primary"><span aria-hidden="true">→</span></button><button id="modalOther" class="utility"></button></div></section></div>
+<section id="denEnding" aria-labelledby="denTitle" hidden><div><h2 id="denTitle"></h2><p id="denCopy"></p></div><label id="denNameLabel" hidden>小窝名字 <input id="denName" maxlength="24" autocomplete="off"></label><div id="denActions"><button id="denContinue" class="primary" type="button"></button><button id="denMenu" type="button" class="utility" hidden>主菜单</button></div></section>
+<div id="modal" hidden><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="stamp" id="modalTag"></div><h2 id="modalTitle"></h2><p id="modalCopy"></p><div class="dialog-actions"><button id="modalAction" class="primary"><span aria-hidden="true">→</span></button><button id="modalOther" class="utility"></button><button id="modalMenu" class="utility" hidden>主菜单</button></div></section></div>
 <div id="lockScreen" hidden>
   <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
     <div class="stamp" id="lockChapter"></div>
@@ -249,7 +278,7 @@ html[lang=en] #coopLobby{align-items:safe center}
       <div id="lockKeys" aria-label="收集到的数字"></div>
       <p id="lockStatus" role="status"></p>
       <p id="lockHistory" hidden></p>
-      <div class="dialog-actions"><button type="submit" class="primary">试着开锁 <span aria-hidden="true">→</span></button><button id="closeLock" type="button" class="utility">先离开</button></div>
+      <div class="dialog-actions"><button type="submit" class="primary">试着开锁 <span aria-hidden="true">→</span></button><button id="closeLock" type="button" class="utility">先离开</button><button id="lockMenu" type="button" class="utility">主菜单</button></div>
     </form>
   </section>
 </div>
@@ -304,7 +333,7 @@ html[lang=en] #coopLobby{align-items:safe center}
   <div class="cage-shell"><button id="keyhole" type="button"><i aria-hidden="true"></i><span id="keyholeLabel">查看门锁</span></button><span id="wireCaption" role="status"></span>
     <header class="cage-top">
       <div><div class="stamp" id="cageChapter">联机合作 · 笼内</div><h2 id="cageTitle">隔笼暗号</h2></div>
-      <div class="cage-actions"><button id="cageWarn" type="button" class="utility" disabled><kbd>V</kbd> 吱吱！猫来了</button><button id="cageAudio" type="button" class="utility" aria-pressed="true">音效 开</button><button id="leaveCage" class="utility">离开联机</button><span id="cageWarningStatus" role="status"></span></div>
+      <div class="cage-actions"><button id="cageWarn" type="button" class="utility" disabled><kbd>V</kbd> 吱吱！猫来了</button><button id="cageAudio" type="button" class="utility" aria-pressed="true">音效 开</button><button id="leaveCage" class="utility" aria-label="退出联机并返回主菜单">主菜单</button><span id="cageWarningStatus" role="status"></span></div>
     </header>
     <div class="cage-layout">
       <div class="cage-left">
@@ -480,7 +509,12 @@ const englishUi={
   "嗅闻": "Sniff",
   "跳跃": "Jump",
   "冲刺": "Sprint",
-  "拖动画面转视角，点方向键移动。": "Drag to look around. Tap the arrow buttons to move.",
+  "左手拖动摇杆移动，右手拖动画面转向。": "Move with the left stick. Drag the view to turn.",
+  "主菜单": "Main Menu",
+  "退出联机并返回主菜单":"Leave co-op and return to the main menu",
+  "移动摇杆":"Movement joystick",
+  "把摇杆往下推，沿绳子滑下":"Push the stick down to slide down the rope",
+  "摇杆向上爬升，向下爬降":"Push the stick up or down to climb",
   "灯熄后的厨房": "The Dark Kitchen",
   "联机 · 笼外": "Co-op · Outside",
   "切换音效": "Toggle sound effects",
@@ -938,7 +972,29 @@ let mode='menu', time=0, sniffUntil=0, readyAt=0, toastUntil=0, alertPulse=0;
 let view, meshes, shader, catShapes=[], viewportWidth=0, viewportHeight=0;
 let audioEnabled=true, audioContext, audioOutput, footstep=0;
 const pressed = new Set();
+const touchMove={id:null,side:0,forward:0};
+let sprintPointer=null;
+function releaseTouchMove(){
+  if(touchMove.id===null)return;
+  const stick=$('moveStick'), id=touchMove.id;
+  touchMove.id=null;touchMove.side=0;touchMove.forward=0;
+  stick.removeAttribute('data-held');
+  stick.style.removeProperty('--stick-x');stick.style.removeProperty('--stick-y');
+  if(stick.hasPointerCapture(id))stick.releasePointerCapture(id);
+}
 let drag=null;
+function clearGameInputs(){
+  pressed.clear();releaseTouchMove();
+  if(drag&&canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id);
+  drag=null;
+  releaseTouchSprint();
+}
+function releaseTouchSprint(){
+  if(sprintPointer===null)return;
+  const button=$('touchSprint'), id=sprintPointer;
+  sprintPointer=null;button.removeAttribute('data-held');
+  if(button.hasPointerCapture(id))button.releasePointerCapture(id);
+}
 
 function shaderSource(type,source) {
   const handle=gl.createShader(type);
@@ -2817,7 +2873,7 @@ function checkWater() {
   const [x,z,yaw]=world.level.spawn;
   Object.assign(player,world.checkpoint||{x,y:0,z,yaw},
     {pitch:.015,eye:.323,vY:0,stance:false,low:false,climb:null,ground:true,amount:0,splashUntil:time+.42});
-  pressed.clear();
+  clearGameInputs();
   playTone(144,.21,.12,'triangle',48);
   tell('落水了！回到干燥的台面。',2.25);
   return true;
@@ -2859,22 +2915,23 @@ function updatePlayer(dt) {
       player.yaw+=angleDiff(player.yaw,face)*settle;
       player.pitch*=1-settle;
     }
-    const vertical=Number(held('KeyW','ArrowUp'))-Number(held('KeyS','ArrowDown'));
+    const vertical=(Number(held('KeyW','ArrowUp'))-Number(held('KeyS','ArrowDown')))||touchMove.forward;
     moveOnClimb(dt,vertical);
     return false;
   }
   player.pitch=clamp(player.pitch+(Number(held('ArrowUp'))-Number(held('ArrowDown')))*dt*1.3,-1.22,1.22);
-  const forward=Number(held('KeyW'))-Number(held('KeyS'));
-  const side=Number(held('KeyD'))-Number(held('KeyA'));
+  const forward=(Number(held('KeyW'))-Number(held('KeyS')))||touchMove.forward;
+  const side=(Number(held('KeyD'))-Number(held('KeyA')))||touchMove.side;
   const move=Math.hypot(forward,side);
-  const sprint=move>0 && held('ShiftLeft','ShiftRight') && player.stamina>.045 && !low;
+  const sprint=move>0 && (sprintPointer!==null||held('ShiftLeft','ShiftRight')) && player.stamina>.045 && !low;
   player.stamina=clamp(player.stamina+dt*(sprint?-.32:.207),0,1);
   const speed=low?2.0:sprint?5.55:3.17;
   const p0=point(player.x,player.z);
   if(move) {
     const sine=Math.sin(player.yaw), cosine=Math.cos(player.yaw);
-    const dx=(forward*sine+side*cosine)*speed*dt/move;
-    const dz=(forward*cosine-side*sine)*speed*dt/move;
+    const movementScale=speed*dt/Math.max(1,move);
+    const dx=(forward*sine+side*cosine)*movementScale;
+    const dz=(forward*cosine-side*sine)*movementScale;
     if(!blocks(player.x+dx,player.z,player.y,height)) player.x+=dx;
     const risingSurface=player.ground?cabinetRampAt(player.x,player.z+dz,player.y):null;
     const clearance=risingSurface!==null&&Math.abs(risingSurface-player.y)<.10?
@@ -3279,7 +3336,7 @@ function openDenLock() {
   if(coopHost()||mode!=='play'||!nearLockedDen()) return;
   const digits=collectedDigits();
   if(digits.length!==world.food.length) return;
-  mode='lock';pressed.clear();drag=null;unlockPointer();
+  mode='lock';clearGameInputs();unlockPointer();
   $('hud').inert=true;
   $('lockScreen').hidden=false;
   setText('lockChapter',world.level.title);
@@ -3395,9 +3452,9 @@ function updateGoals() {
   const atSink=water&&player.y>water.y&&Math.abs(player.x-water.x)<1.65&&
     player.z>=water.z-water.d*.5-.75&&player.z<=water.z+water.d*.5-.15;
   if(player.climb?.rail.rope)hint=matchMedia('(pointer:coarse)').matches?
-    '按住后退键沿绳子滑下':'按住 S 或 ↓ 沿绳子滑下';
+    '把摇杆往下推，沿绳子滑下':'按住 S 或 ↓ 沿绳子滑下';
   else if(player.climb) hint=matchMedia('(pointer:coarse)').matches?
-    '按住前进键往上爬，后退键往下爬':'按住 W 或 ↑ 往上爬，S 或 ↓ 往下爬';
+    '摇杆向上爬升，向下爬降':'按住 W 或 ↑ 往上爬，S 或 ↓ 往下爬';
   else if(climb||can) hint='';
   else if(world.course&&distance(player,cabinetHatch)<2.6&&player.y<.1)
     hint='钻到柜底，按 F 抓住洞里的梯子。';
@@ -3484,11 +3541,12 @@ function startHomecoming() {
   if(inCage) return;
   if(!coopHost()){try{localStorage.setItem('mouse.den.stock','1');}catch{}}
   $('denNameLabel').hidden=true;
-  mode='homecoming';pressed.clear();drag=null;unlockPointer();
+  mode='homecoming';clearGameInputs();unlockPointer();
   $('hud').hidden=true;
   paint?.clearRect(0,0,viewportWidth,viewportHeight);
   setText('denTitle','到家了');
   setText('denCopy',coopHost()?'你们把奶酪带回了小窝。':'你把奶酪、面包屑和饼干屑带回了小窝。');
+  $('denMenu').hidden=false;
   setText('denContinue',coopHost()?'换位并开始下一关':'前往洗衣房');
   $('denEnding').hidden=false;
   $('denContinue').focus({preventScroll:true});
@@ -3507,6 +3565,7 @@ function visitDen(){
   $('denEnding').hidden=false;$('denNameLabel').hidden=false;$('denName').value=name;
   setText('denTitle',name||'我的小窝');
   setText('denCopy',stocked?'桌上摆着你从水槽带回的食物。':'线轴桌等着你从水槽带回第一顿晚餐。');
+  $('denMenu').hidden=true;
   setText('denContinue','返回主菜单');$('denContinue').focus();
 }
 function continueFromDen() {
@@ -3534,11 +3593,12 @@ function showModal(reason) {
     panel=(coopHost()?coopCopy:modalData)[reason];
   }
   const [tag,title,copy,action,other]=panel;
-  mode=reason;pressed.clear();drag=null;unlockPointer();
+  mode=reason;clearGameInputs();unlockPointer();
   $('denEnding').hidden=true;
   setText('modalTag',tag);setText('modalTitle',title);
   setText('modalCopy',copy);setText('modalOther',other);
   $('modalAction').firstChild.nodeValue=ui(action);
+  $('modalMenu').hidden=reason==='caught'||reason==='win';
   $('modal').hidden=false;
   $('modalAction').focus({preventScroll:true});
   cageSnapshot();
@@ -3549,7 +3609,7 @@ function selectedLevel() {
 }
 function begin(index,reset=true) {
   if(reset) createLevel(index);
-  mode='play';pressed.clear();drag=null;
+  mode='play';clearGameInputs();
   $('menu').hidden=true;$('modal').hidden=true;$('lockScreen').hidden=true;
   $('denEnding').hidden=true;
   $('hud').hidden=false;$('hud').inert=false;
@@ -3560,11 +3620,11 @@ function begin(index,reset=true) {
 function homeMenu() {
   const hadWindow=restoreCageWindow();
   cancelRoom();
-  $('cageScreen').hidden=true;$('coopLobby').hidden=true;$('endCoop').hidden=true;
+  $('cageScreen').hidden=true;$('coopLobby').hidden=true;
   $('guestConnected').hidden=true;$('coopSignals').hidden=true;$('menu').inert=false;
   document.body.classList.remove('coop-playing');
-  unlockPointer();pressed.clear();drag=null;createLevel(0);
-  mode='menu';$('hud').hidden=true;$('modal').hidden=true;$('menu').hidden=false;
+  unlockPointer();clearGameInputs();createLevel(0);
+  mode='menu';$('hud').hidden=true;$('modal').hidden=true;$('lockScreen').hidden=true;$('menu').hidden=false;
   $('denEnding').hidden=true;
   if(hadWindow) resize();
   $('start').focus({preventScroll:true});
@@ -3601,6 +3661,7 @@ function inputs() {
   $('pushCanPrompt').addEventListener('click',pushCan);
   $('denContinue').addEventListener('click',continueFromDen);
   $('pause').addEventListener('click',()=>showModal('paused'));
+  for(const id of ['gameMenu','modalMenu','lockMenu','denMenu']) $(id).addEventListener('click',homeMenu);
   $('lockPrompt').addEventListener('click',openDenLock);
   $('closeLock').addEventListener('click',closeDenLock);
   $('lockForm').addEventListener('submit',tryDenCode);
@@ -3670,16 +3731,58 @@ function inputs() {
   for(const name of ['pointerup','lostpointercapture','pointercancel']){
     canvas.addEventListener(name,event=>{if(drag?.id===event.pointerId) drag=null;});
   }
-  for(const button of document.querySelectorAll('[data-key]')){
-    const code=button.dataset.key;
-    button.addEventListener('pointerdown',event=>{
-      if(mode!=='play') return;
-      event.preventDefault();button.setPointerCapture(event.pointerId);
-      pressed.add(code);activate(code);
-    });
-    for(const name of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(name,()=>pressed.delete(code));
+  const stick=$('moveStick');
+  function moveStick(event){
+    const bounds=stick.getBoundingClientRect();
+    const radius=bounds.width*.33;
+    const x=(event.clientX-bounds.left-bounds.width*.5)/radius;
+    const y=(event.clientY-bounds.top-bounds.height*.5)/radius;
+    const distance=Math.hypot(x,y);
+    const strength=clamp((distance-.14)/.86,0,1);
+    touchMove.side=x/(distance||1)*strength;
+    touchMove.forward=-y/(distance||1)*strength;
+    const travel=Math.max(1,distance);
+    stick.style.setProperty('--stick-x',x/travel*radius+'px');
+    stick.style.setProperty('--stick-y',y/travel*radius+'px');
   }
-  window.addEventListener('blur',()=>{pressed.clear();drag=null;});
+  stick.addEventListener('pointerdown',event=>{
+    if(mode!=='play'||touchMove.id!==null||event.button!==0)return;
+    event.preventDefault();
+    touchMove.id=event.pointerId;
+    stick.setAttribute('data-held','');
+    stick.setPointerCapture(event.pointerId);
+    moveStick(event);
+  });
+  stick.addEventListener('pointermove',event=>{
+    if(mode==='play'&&event.pointerId===touchMove.id)moveStick(event);
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture']){
+    stick.addEventListener(name,event=>{if(event.pointerId===touchMove.id)releaseTouchMove();});
+  }
+  for(const button of $('touch').querySelectorAll('[data-key]')){
+    const code=button.dataset.key;
+    if(code!=='ShiftLeft'){
+      button.addEventListener('click',()=>{if(mode==='play')activate(code);});
+      continue;
+    }
+    button.addEventListener('pointerdown',event=>{
+      if(mode!=='play'||sprintPointer!==null||event.button!==0)return;
+      event.preventDefault();
+      sprintPointer=event.pointerId;
+      button.setPointerCapture(event.pointerId);
+      button.setAttribute('data-held','');
+    });
+    for(const name of ['pointerup','pointercancel','lostpointercapture']){
+      button.addEventListener(name,event=>{
+        if(event.pointerId===sprintPointer)releaseTouchSprint();
+      });
+    }
+  }
+  document.addEventListener('contextmenu',event=>{
+    if(event.target.closest('input,textarea,[contenteditable]'))return;
+    if(event.target.closest('button,#world,#hud,#cageScreen,#modal,#lockScreen,#denEnding'))event.preventDefault();
+  });
+  window.addEventListener('blur',clearGameInputs);
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden&&mode==='play') showModal('paused');
   });
@@ -4598,7 +4701,6 @@ function enterOutsideView(index,swapped=false) {
   finishSqueakReplay();
   const hadWindow=restoreCageWindow();
   $('cageScreen').hidden=true;
-  $('endCoop').hidden=false;
   $('guestConnected').hidden=false;
   document.body.classList.add('coop-playing');
   begin(index);
@@ -4611,10 +4713,10 @@ function enterCageView(swapped=false) {
   cageRound=null;
   cageGuest=null;
   mode='guest';
-  pressed.clear();drag=null;unlockPointer();
+  clearGameInputs();unlockPointer();
   $('menu').hidden=true;$('modal').hidden=true;$('hud').hidden=true;
   $('cageScreen').hidden=false;
-  $('endCoop').hidden=true;$('guestConnected').hidden=true;
+  $('guestConnected').hidden=true;
   document.body.classList.remove('coop-playing');
   renderLampLesson(null);
   $('cageWarn').disabled=true;
@@ -5122,7 +5224,7 @@ function cageInputs() {
     hostRoom:()=>openShortRoom('host',newRoomCode()),joinRoom:enterShortRoomCode,
     hostManual:hostCageRoom,joinManual:joinCageRoom,copyShortRoom:copyShortRoomCode,copyLanInvite,
     processCode:processCageCode,copyRoomCode:copyCageCode,pasteRoomCode:pasteCageCode,
-    leaveCage:()=>roomEnded(),endCoop:()=>roomEnded(),
+    leaveCage:()=>roomEnded(),
     cageLookLeft:()=>{cageWindowYaw=clamp(cageWindowYaw+.42,-1.05,1.05);},
     cageLookForward:()=>{cageWindowYaw=0;},
     cageLookRight:()=>{cageWindowYaw=clamp(cageWindowYaw-.42,-1.05,1.05);},
