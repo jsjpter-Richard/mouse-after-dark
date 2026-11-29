@@ -36,7 +36,7 @@ kbd{display:inline-block;min-width:21px;text-align:center;background:#e9e8d31a;b
 #moveStick::before{content:"";position:absolute;inset:13%;border:1px dashed #e9d8b743;border-radius:50%;pointer-events:none}
 #stickKnob{width:41%;height:41%;border:1px solid #f3d39b9c;border-radius:50%;background:#776140;box-shadow:0 3px 10px #0008;pointer-events:none;transform:translate(var(--stick-x,0px),var(--stick-y,0px))}
 #moveStick[data-held] #stickKnob{background:#ad8247}
-.touch-actions{display:grid;grid-template-columns:repeat(2,minmax(48px,1fr));gap:6px}.touch-button{pointer-events:auto;touch-action:none;min-height:46px;border:1px solid #f2ead057;border-radius:8px;background:#162320d9;color:var(--paper);font-weight:650;font-size:13px}.touch-button:active,.touch-button[data-held]{background:#8e6335}
+.touch-actions{display:grid;grid-template-columns:repeat(2,minmax(48px,1fr));gap:6px}.touch-button{pointer-events:auto;touch-action:none;min-height:46px;border:1px solid #f2ead057;border-radius:8px;background:#162320d9;color:var(--paper);font-weight:650;font-size:13px}.touch-squeak{grid-column:1/-1;min-height:40px}@media(pointer:coarse){#squeakKey{display:none}}.touch-button:active,.touch-button[data-held]{background:#8e6335}
 button,#world,#hud,#cageScreen,#modal,#lockScreen,#denEnding{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #lockScreen input,#denEnding input{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
 #tools button,.dialog-actions button,.cage-actions button{touch-action:manipulation}
@@ -258,10 +258,10 @@ html[lang=en] #coopLobby{align-items:safe center}
     </div>
     <span id="cageSignalStatus"></span>
   </div>
-  <div id="abilities"><div class="ability"><span id="sniffLabel">Q · 嗅闻</span><span class="bar"><i id="sniffFill"></i></span></div><div id="stance">慢走 · C 潜行</div><div class="ability">体力<span class="bar"><i id="staminaFill"></i></span></div></div>
+  <div id="abilities"><div class="ability"><span id="sniffLabel">Q · 嗅闻</span><span class="bar"><i id="sniffFill"></i></span></div><div id="stance">慢走 · C 潜行</div><div class="ability" id="squeakKey">V · 吱叫</div><div class="ability">体力<span class="bar"><i id="staminaFill"></i></span></div></div>
   <div id="touch" aria-label="触屏控制">
     <div id="moveStick" role="group" aria-label="移动摇杆"><div id="stickKnob" aria-hidden="true"></div></div>
-    <div class="touch-actions"><button class="touch-button" data-key="KeyQ">嗅闻</button><button class="touch-button" data-key="KeyC">潜行</button><button class="touch-button" data-key="Space">跳跃</button><button id="touchSprint" class="touch-button" data-key="ShiftLeft">冲刺</button></div>
+    <div class="touch-actions"><button class="touch-button" data-key="KeyQ">嗅闻</button><button class="touch-button" data-key="KeyC">潜行</button><button class="touch-button" data-key="Space">跳跃</button><button id="touchSprint" class="touch-button" data-key="ShiftLeft">冲刺</button><button class="touch-button touch-squeak" data-key="KeyV">吱叫</button></div>
   </div>
 </div>
 <section id="denEnding" aria-labelledby="denTitle" hidden><div><h2 id="denTitle"></h2><p id="denCopy"></p></div><label id="denNameLabel" hidden>小窝名字 <input id="denName" maxlength="24" autocomplete="off"></label><div id="denActions"><button id="denContinue" class="primary" type="button"></button><button id="denMenu" type="button" class="utility" hidden>主菜单</button></div></section>
@@ -405,6 +405,14 @@ const englishUi={
   "抓住绳子":"Grab rope",
   "按住后退键沿绳子滑下":"Hold back to slide down the rope",
   "按住 S 或 ↓ 沿绳子滑下":"Hold S or \u2193 to slide down the rope",
+  "吱叫": "Squeak",
+  "V · 吱叫": "V · Squeak",
+  "猫朝你钻进去的桌边走来": "The cat is coming to the edge where you slipped under",
+  "猫要伸爪了，往桌底里面退！": "The cat is about to reach in. Back up under the table!",
+  "猫在桌底伸爪试探": "The cat is feeling under the table",
+  "躲开了！猫的爪子够不到这里。": "You slipped away! The paw couldn't reach you.",
+  "猫的爪子碰到你了": "The cat's paw got you",
+  "往桌底深处退，或者趁它探爪时从另一侧溜走。": "Back up farther under the table, or slip out the other side while it reaches in.",
   "吱吱！猫来了":"Squeak! Cat incoming",
   "队友提醒：猫来了！":"Your partner warns: Cat incoming!",
   "连接断开，没能发出警报。":"Disconnected. Warning could not be sent.",
@@ -1347,7 +1355,7 @@ function place(type,color,x,y,z,w,h,d,options) {
 function box(color,x,y,z,w,h,d,options) {place('box',color,x,y,z,w,h,d,options);}
 function solid(color,x,y,z,w,h,d,options={}) {
   box(color,x,y,z,w,h,d,options);
-  obstacle(x,y,z,w,h,d,options.cover);
+  return obstacle(x,y,z,w,h,d,options.cover);
 }
 function obstacle(x,y,z,w,h,d,cover=false) {
   const bounds={x,z,x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,min:y-h/2,max:y+h/2,cover};
@@ -1494,7 +1502,7 @@ function kitchen() {
   cabinetRow(-1,4.2,17.2,green);
   cabinetRow(1,5.9,13.1,'52796a');
   // Island supports and low apron are separate so the floor underneath is traversable.
-  solid('55685a',.5,1.33,11.55,4.48,2.18,4.34,{cover:true,material:2});
+  world.pawCover=solid('55685a',.5,1.33,11.55,4.48,2.18,4.34,{cover:true,material:2});
   box('40382d',.5,2.43,11.55,4.81,.16,4.67);
   box('ba9370',.5,2.57,11.55,4.87,.14,4.74,{material:2});
   for(const dx of [-1.99,1.99]) for(const dz of [-1.88,1.88]) solid('534d38',.5+dx,.15,11.55+dz,.22,.30,.21);
@@ -2479,12 +2487,12 @@ function createLevel(index) {
   levelScenes[level.scene]();
   bakeFloorShade();
   const [x,z,yaw]=level.spawn;
-  player={x,z,y:0,yaw,pitch:.035,eye:.33,vY:0,stamina:1,stance:false,low:false,ground:true,gait:0,amount:0,climb:null,stunUntil:0,splashUntil:0};
+  player={x,z,y:0,yaw,pitch:.035,eye:.33,vY:0,stamina:1,stance:false,low:false,ground:true,gait:0,amount:0,climb:null,stunUntil:0,splashUntil:0,squeakReady:0};
   const [cx,cz]=level.patrol[0], [nx,nz]=level.patrol[1];
   cat={
     x:cx,z:cz,yaw:angleTo(nx-cx,nz-cz),alert:0,goal:1,phase:'patrol',
-    memory:0,last:null,seesPlayer:false,lastDirection:null,search:null,distraction:null,
-    lunge:null,lungeReady:0,trail:[],repath:0,gait:0,speed:0,stepDistance:0,patrolStall:0
+    memory:0,last:null,lastSeen:null,lastSeenAt:-Infinity,seesPlayer:false,lastDirection:null,search:null,distraction:null,
+    lunge:null,lungeReady:0,paw:null,pawReady:false,pawExtension:0,pawCooldown:0,trail:[],repath:0,gait:0,speed:0,stepDistance:0,patrolStall:0
   };
   setupCat();
   time=0;sniffUntil=0;readyAt=0;toastUntil=0;alertPulse=0;footstep=0;
@@ -2574,7 +2582,7 @@ const catAnimation={pace:0,crouch:0};
 function drawCat(actor, animationTime, dt) {
   const cosine=Math.cos(actor.yaw), sine=Math.sin(actor.yaw);
   const settle=1-Math.exp(-Math.max(0,dt)*15);
-  const crouch=actor.lunge?.stage==='brace'?.28:actor.lunge?.stage==='slide'?.23:
+  const crouch=actor.pawReady?.43:actor.lunge?.stage==='brace'?.28:actor.lunge?.stage==='slide'?.23:
     actor.search?.stage==='guard'?.24:actor.phase==='hunt'?.16:0;
   catAnimation.pace=mix(catAnimation.pace,actor.speed,settle);
   catAnimation.crouch=mix(catAnimation.crouch,crouch,settle);
@@ -2610,15 +2618,17 @@ function drawCat(actor, animationTime, dt) {
     const lift=Math.max(0,Math.cos(phase))*Math.min(pace*.035,.16);
     const legX=side*.244, hipZ=front?.43+.20*prowl:-.49;
     const hipY=(front?.73:.66)+bob-prowl*(front?.90:.48);
-    const footZ=hipZ+stride+(front?.072+.28*prowl:-.058-.18*prowl);
+    const extension=front&&side===1?(actor.pawExtension||0):0;
+    const footZ=mix(hipZ+stride+(front?.072+.28*prowl:-.058-.18*prowl),1.22,extension);
     const kneeZ=mix(hipZ,footZ,.52)+(front?-.032:.12);
     const kneeY=mix(hipY,.10+lift,front?.47:.54);
-    const footY=.093+lift;
-    const joint=(y,z)=>{const [wx,wz]=at(legX,z);return [wx,y,wz];};
+    const footY=mix(.093+lift,.095,extension);
+    const joint=(y,z,x=legX)=>{const [wx,wz]=at(x,z);return [wx,y,wz];};
     const knee=joint(kneeY,kneeZ);
     animalSegment('sphere',front?'bd875b':'b07a54',joint(hipY,hipZ),knee,front?.20:.28,front?.24:.31,.12);
-    animalSegment('sphere','bf936b',knee,joint(footY,footZ),.142,.18,.094);
-    const [px,pz]=at(legX,footZ+.06);
+    const pawX=mix(legX,.095,extension);
+    animalSegment('sphere','bf936b',knee,joint(footY,footZ,pawX),.142,.18,.094);
+    const [px,pz]=at(pawX,footZ+.06);
     draw(element('sphere','dec4a5',px,footY,pz,.228,.157,.29,{yaw:actor.yaw,pitch:-lift}));
   }
   const catDistance=Math.hypot(view.position[0]-actor.x,view.position[2]-actor.z);
@@ -2779,7 +2789,7 @@ function render(dt, filmTime) {
   const denGlow=!home||inside?0:inCage?Number(Boolean(cageGuest.open)):
     world.lock.openedAt===null?0:clamp((time-world.lock.openedAt)/.48,0,1);
   const actor=inCage&&cageWindowPose?
-    {x:cageWindowPose[7],z:cageWindowPose[8],yaw:cageWindowPose[9],gait:cageWindowPose[10],speed:cageWindowPose[11],lunge:{stage:['','','brace','dash','slide','recover'][cageWindowPose[12]]},phase:cageWindowPose[12]?'hunt':'patrol'}:
+    {x:cageWindowPose[7],z:cageWindowPose[8],yaw:cageWindowPose[9],gait:cageWindowPose[10],speed:cageWindowPose[11],lunge:{stage:['','','brace','dash','slide','recover'][cageWindowPose[12]]},phase:cageWindowPose[12]?'hunt':'patrol',pawReady:cageWindowPose[12]>=6,pawExtension:clamp(cageWindowPose[12]-7,0,1)}:
     mode==='menu'?{x:3.3+Math.sin(filmTime*.63)*.5,z:5.6,yaw:-2.63,gait:filmTime*1.5,speed:.5,phase:'patrol'}:cat;
   const cabinetFade=inCage?0:world.course?.darkness||0;
   const crack=cabinetFade>.006?clamp(world.course.doorAngle/.23,0,1):0;
@@ -3414,6 +3424,78 @@ function kitchenLunge(dt,visible,near,front,facing){
   cat.x=x;cat.z=z;cat.speed=speed;cat.gait+=stride*2;
   return true;
 }
+function underPawCover(){
+  const o=world.pawCover;
+  return o&&player.y<.10&&player.x>o.x0+.08&&player.x<o.x1-.08&&player.z>o.z0+.08&&player.z<o.z1-.08;
+}
+function startCatPaw(){
+  const cover=world.pawCover, last=cat.lastSeen;
+  if(!last||time-cat.lastSeenAt>1.35||time<cat.pawCooldown||distance(player,cat)>5.8||
+      !underPawCover()||!intersects(cover,last.x,last.z,1.05)) return;
+  // Use the last visible position to choose an opening. The cat cannot track motion under the tabletop.
+  const x=clamp(last.x,cover.x0+.55,cover.x1-.55), z=clamp(last.z,cover.z0+.55,cover.z1-.55);
+  const sides=[[cover.x0,z,-1,0],[cover.x1,z,1,0],[x,cover.z0,0,-1],[x,cover.z1,0,1]];
+  const options=sides.map(([x,z,nx,nz])=>({
+    edge:point(x,z), target:point(x+nx*.62,z+nz*.62), heading:angleTo(-nx,-nz)
+  })).sort((a,b)=>distance(a.edge,last)-distance(b.edge,last));
+  const opening=options.find(({target,edge})=>!blocks(target.x,target.z,.10,1.04,.50)&&clearSight(target,edge,.15,.15)&&
+    (catCanWalkTo(target)||pathBetween(cat,target).length>0));
+  if(!opening) return;
+  cat.paw={...opening,stage:'approach',until:time+3.2};
+  cat.phase='investigate';cat.search=null;
+  cat.lunge=null;
+  cat.repath=0;
+  return true;
+}
+function updateCatPaw(dt,visible){
+  const move=cat.paw;
+  if(!move) return false;
+  cat.speed=0;
+  let status='猫朝你钻进去的桌边走来';
+  if(move.stage==='approach'){
+    if(visible||time>=move.until) {
+      cat.paw=null;cat.pawCooldown=time+1.5;cat.repath=0;
+      return false;
+    }
+    if(distance(cat,move.target)>.12){
+      navigateCat(move.target,dt,catDifficulty[levelIndex].investigateSpeed+.65);
+    } else {
+      move.stage='ready';move.until=time+.84;cat.pawReady=true;
+      playTone(119,.12,.09,'triangle',67);
+    }
+  }
+  if(move.stage==='ready'){
+    status='猫要伸爪了，往桌底里面退！';
+    cat.yaw+=clamp(angleDiff(cat.yaw,move.heading),-dt*8,dt*8);
+    if(time>=move.until){
+      move.stage='reach';move.start=time;cat.yaw=move.heading;
+      playTone(84,.10,.09,'triangle',43);
+    }
+  }
+  if(move.stage==='reach'){
+    status='猫在桌底伸爪试探';
+    const age=time-move.start;
+    const extension=clamp(Math.min(age/.28,(.96-age)/.31),0,1);
+    cat.pawExtension=extension;
+    const sin=Math.sin(move.heading), cos=Math.cos(move.heading);
+    const palm=point(cat.x+sin*(.49+extension*.79)+cos*.095,cat.z+cos*(.49+extension*.79)-sin*.095);
+    if(age<.66&&extension>.14&&player.y<.24&&distance(player,palm)<.245&&clearSight(cat,player,.15,player.y+.115)){
+      showModal('caught',true);
+      return true;
+    }
+    if(age>=.96){
+      cat.paw=null;cat.pawReady=false;cat.pawCooldown=time+4.1;
+      cat.phase='patrol';cat.memory=0;cat.alert=.25;cat.repath=0;
+      if(underPawCover()) tell('躲开了！猫的爪子够不到这里。',2.3);
+      return false;
+    }
+  }
+  $('alert').classList.toggle('danger',move.stage==='reach');
+  $('alert').classList.toggle('searching',move.stage!=='reach');
+  $('alertFill').style.transform='scaleX('+ (move.stage==='reach'?.93:.58)+')';
+  setText('alertText',status);
+  return true;
+}
 function updateCat(dt,sprint) {
   const patrol=world.level.patrol;
   const difficulty=catDifficulty[levelIndex];
@@ -3428,10 +3510,16 @@ function updateCat(dt,sprint) {
   const visible=!aboveCat && !hidden && near<(player.low?5.4:8.1) &&
     (facing<(onTrail?1.35:1.04)||near<1.55) &&
     clearSight(cat,player,1.02,player.y+(player.low?.13:.26));
+  if(!visible&&!cat.paw&&onTrail&&cat.alert>.70) startCatPaw();
+  if(updateCatPaw(dt,visible)) return;
   const distracted=followCanNoise(visible);
   const footSound=!aboveCat && !hidden && sprint && near<difficulty.hearing && clearSight(cat,player,.50,player.y+.13);
-  const noise=cageRound?.noise;
-  const heardSqueak=noise&&time<noise.until&&distance(noise,cat)<9.2&&clearSight(cat,noise,.58,.26);
+  const signal=cageRound?.noise;
+  const bait=cat.bait;
+  const hearsSignal=signal&&time<signal.until&&distance(signal,cat)<9.2&&clearSight(cat,signal,.58,.26);
+  const hearsBait=bait&&time<bait.until&&bait.y<.85&&distance(bait,cat)<6.15&&clearSight(cat,bait,.27,bait.y+.115);
+  const noise=hearsSignal?signal:hearsBait?bait:null;
+  const heardSqueak=Boolean(noise);
   const audible=footSound||heardSqueak;
   const oldPhase=cat.phase;
   if(visible){
@@ -3440,6 +3528,8 @@ function updateCat(dt,sprint) {
     } else if(!cat.seesPlayer&&!onTrail) cat.lastDirection=null;
     cat.alert=clamp(cat.alert+dt*difficulty.awareness*(near<2.2?2.25:player.low?.98:1.46),0,1);
     cat.last=point(player.x,player.z);
+    cat.lastSeen=cat.last;
+    cat.lastSeenAt=time;
     cat.memory=3.25;
   } else {
     cat.alert=Math.max(0,cat.alert-dt*(onTrail?.15:.46));
@@ -3448,7 +3538,7 @@ function updateCat(dt,sprint) {
   cat.seesPlayer=visible;
   if(!distracted&&audible&&oldPhase!=='hunt'){
     cat.alert=Math.max(cat.alert,heardSqueak?.60:.38);
-    if(heardSqueak) noise.noticed=true;
+    if(hearsSignal) signal.noticed=true;
     if(!visible){
       cat.last=heardSqueak?point(noise.x,noise.z):point(player.x,player.z);
       cat.memory=heardSqueak?3.0:2.1;
@@ -3835,7 +3925,7 @@ function continueFromDen() {
     swapToCage();
   } else begin(levelIndex+1);
 }
-function showModal(reason) {
+function showModal(reason,reachedUnderTable=false) {
   const coopCopy={
     paused:['联机暂停','在墙边歇一会儿','队友也暂停了。靠近笼子后，举爪传门灯状态，再照奶酪顺序传图案。','继续','重开本关'],
     caught:['队友被抓','猫追上了笼外的老鼠','等猫走远再传暗号，或者先绕到柜底避开它。','一起再试','退出联机'],
@@ -3854,8 +3944,8 @@ function showModal(reason) {
   const [tag,title,copy,action,other]=panel;
   mode=reason;clearGameInputs();unlockPointer();
   $('denEnding').hidden=true;
-  setText('modalTag',tag);setText('modalTitle',title);
-  setText('modalCopy',copy);setText('modalOther',other);
+  setText('modalTag',tag);setText('modalTitle',reachedUnderTable?'猫的爪子碰到你了':title);
+  setText('modalCopy',reachedUnderTable?'往桌底深处退，或者趁它探爪时从另一侧溜走。':copy);setText('modalOther',other);
   $('modalAction').firstChild.nodeValue=ui(action);
   $('modalMenu').hidden=reason==='caught'||reason==='win';
   $('modal').hidden=false;
@@ -3901,6 +3991,10 @@ function tryMouseJump(){
   return true;
 }
 function activate(code) {
+  if(code==='KeyV'){
+    tauntSqueak();
+    return;
+  }
   if(time<player.stunUntil||world.course?.pushStart!=null||world.course?.slideAt!=null)return;
   if(code==='KeyF') startClimbing();
   if(code==='KeyE') {
@@ -3957,7 +4051,7 @@ function inputs() {
     if(mode==='paused'||mode==='next') begin(levelIndex);
     else homeMenu();
   });
-  const gameKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyC','KeyE','KeyF','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
+  const gameKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyC','KeyE','KeyF','KeyV','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
   document.addEventListener('keydown',event=>{
     if(mode==='lock'&&event.code==='Escape'){
       event.preventDefault();
@@ -4159,7 +4253,7 @@ function sendCageWorld(now) {
   cageRound.nextViewAt=now+110;
   const paw=time<cageRound.pawUntil?cageRound.pawCount:0;
   const pose=[player.x,player.y,player.z,player.yaw%TAU,player.eye,player.gait%TAU,paw,
-    cat.x,cat.z,cat.yaw%TAU,cat.gait%TAU,cat.speed,cat.lunge?({brace:2,dash:3,slide:4,recover:5})[cat.lunge.stage]:cat.phase==='hunt'?1:0];
+    cat.x,cat.z,cat.yaw%TAU,cat.gait%TAU,cat.speed,cat.pawReady?(cat.paw?.stage==='reach'?7+cat.pawExtension:6):cat.lunge?({brace:2,dash:3,slide:4,recover:5})[cat.lunge.stage]:cat.phase==='hunt'?1:0];
   const pushedAt=world.can?.pushedAt;
   const can=pushedAt==null?undefined:Math.min(CAN_SETTLED,Math.round((time-pushedAt)*100)/100);
   sendRoom({type:'view',round:cageRound.id,pose:pose.map(value=>Math.round(value*100)/100),can,course:world.course?[world.course.door,world.course.angle,world.course.wake!==null,world.course.spider.x,world.course.spider.y,world.course.spider.z]:undefined});
@@ -4188,7 +4282,9 @@ function drawGuestWindow(dt,filmTime) {
     const blend=clamp(dt*11,.1,1);
     for(const i of [0,1,2,4,7,8,11]) cageWindowPose[i]=mix(cageWindowPose[i],cageWindowTarget[i],blend);
     for(const i of [3,5,9,10]) cageWindowPose[i]+=angleDiff(cageWindowPose[i],cageWindowTarget[i])*blend;
-    for(const i of [6,12]) cageWindowPose[i]=cageWindowTarget[i];
+    cageWindowPose[6]=cageWindowTarget[6];
+    cageWindowPose[12]=cageWindowPose[12]>=7&&cageWindowTarget[12]>=7?
+      mix(cageWindowPose[12],cageWindowTarget[12],blend):cageWindowTarget[12];
   }
   render(dt,filmTime);
 }
@@ -4382,7 +4478,7 @@ function mouseSqueakSamples(sampleRate,variation) {
   }
   return samples;
 }
-function playMouseSqueak(variation) {
+function playMouseSqueak(variation,delay=0) {
   if(!audioEnabled||!audioContext||audioContext.state!=='running') return;
   let buffer=mouseSqueakBank[variation];
   if(!buffer){
@@ -4395,9 +4491,15 @@ function playMouseSqueak(variation) {
   source.buffer=buffer;
   source.connect(audioOutput);
   source.onended=()=>source.disconnect();
-  source.start();
+  source.start(audioContext.currentTime+delay);
 }
 
+function tauntSqueak(){
+  if(time<player.squeakReady)return;
+  player.squeakReady=time+.95;
+  cat.bait={x:player.x,y:player.y,z:player.z,until:time+.65};
+  for(const [index,variation] of [4,0,2].entries()) playMouseSqueak(variation,index*.143);
+}
 function pulseSqueaks(count,onPulse) {
   const room=cageRoom, revision=++signalRevision;
   for(let i=0;i<count;i++) window.setTimeout(()=>{
