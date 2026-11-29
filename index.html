@@ -967,6 +967,29 @@ const levels = [
     scene:'laundry'
   }
 ];
+const roomArt = {
+  kitchen:{
+    floor:'a08772',wall:'768578',panel:'a4a89b',ceiling:'516561',rear:'65776f',
+    lights:[[-3.55,2.96,21.51,.11,'6199bc'],[7.55,1.16,14.38,.60,'f19352']]
+  },
+  pantry:{
+    floor:'9a815f',wall:'756955',panel:'9b896a',ceiling:'564d40',rear:'695c49',
+    lights:[[-.56,3.87,10.86,.19,'c99861'],[4.79,.68,22.15,.75,'f4ab61']]
+  },
+  sink:{
+    floor:'788782',wall:'59777a',panel:'899e98',ceiling:'445e65',rear:'4f6a6c',
+    lights:[[-1.10,2.96,18.05,.14,'6babc5'],[-5.80,2.96,10.75,.34,'92cbcd']]
+  },
+  laundry:{
+    floor:'777b70',wall:'64716a',panel:'9b9b81',ceiling:'4a5956',rear:'526a65',
+    lights:[[5.35,4.016,9.57,.30,'f4b267'],[5.46,3.75,16.68,.38,'ffd488']]
+  }
+};
+for(const art of Object.values(roomArt)){
+  art.lightPositions=art.lights.flatMap(([x,y,z,falloff])=>[x,y,z,falloff]);
+  art.lightColors=art.lights.flatMap((light)=>rgb(light[4]));
+}
+const noRoomLights=[0,0,0,0,0,0];
 const catDifficulty = [
   {patrolSpeed:1.72, chaseSpeed:4.52, investigateSpeed:2.31, awareness:1,    hearing:6.5, searchRange:2.15, searchChecks:1},
   {patrolSpeed:2.05, chaseSpeed:5.00, investigateSpeed:2.52, awareness:1.08, hearing:6.7, searchRange:2.15, searchChecks:1},
@@ -1035,7 +1058,9 @@ function initGL() {
     uniform vec3 uCat;
     uniform vec3 uDenGlow;
     uniform vec2 uCabinetLight;
-    uniform float uLaundry;
+    uniform vec4 uRoomLight[2];
+    uniform vec3 uRoomTint[2];
+    uniform float uFilmTime;
     uniform vec2 uRoom;
     uniform sampler2D uShade;
     uniform float uEmissive;
@@ -1064,14 +1089,12 @@ function initGL() {
       float wash=1.0/(1.0+dot(delta,delta)*0.033);
       vec3 light=vec3(0.48,0.55,0.60)+cool*vec3(0.23,0.33,0.39)+wash*(0.16+key)*vec3(1.35,0.88,0.48);
       vec3 p=vPosition;
-      if(uLaundry>.5){
-        vec3 windowLight=vec3(-1.48,3.03,18.15)-p;
-        float windowFacing=max(dot(normal,normalize(windowLight)),0.0);
-        float moonlight=(.10+.67*windowFacing)/(1.0+dot(windowLight,windowLight)*.045);
-        vec3 stoveLight=vec3(5.35,4.02,9.57)-p;
-        float stoveFacing=max(dot(normal,normalize(stoveLight)),0.0);
-        float warm=(.095+.61*stoveFacing)/(1.0+dot(stoveLight,stoveLight)*.28);
-        light=light*.89+moonlight*vec3(.29,.59,.80)+warm*vec3(1.24,.74,.34);
+      for(int i=0;i<2;++i){
+        vec3 offset=uRoomLight[i].xyz-p;
+        float distanceSquared=dot(offset,offset);
+        float incidence=max(dot(normal,offset*inversesqrt(max(distanceSquared,.0001))),0.0);
+        float bounce=(.095+.70*incidence)/(1.0+distanceSquared*uRoomLight[i].w);
+        light+=uRoomTint[i]*bounce;
       }
       if (uDenGlow.z>0.0) {
         vec2 offset=p.xz-uDenGlow.xy;
@@ -1115,6 +1138,19 @@ function initGL() {
         float sheen=pow(max(dot(normal,reflection),0.0),14.0);
         base+=vec3(.19,.22,.20)*(.20+.8*wash)*sheen;
       }
+      if(uMaterial>7.5&&uMaterial<8.5){
+        float wave=sin(p.z*14.0+p.x*2.2-uFilmTime*2.2)+.5*sin(p.x*15.0+p.z*6.0+uFilmTime*1.2);
+        float crest=smoothstep(.70,1.40,wave);
+        float rim=max(smoothstep(.40,.50,abs(vLocal.x)),smoothstep(.42,.50,abs(vLocal.z)));
+        float grazing=1.0-abs(normalize(uEye-p).y);
+        base=mix(base,vec3(.075,.26,.30),rim*.56);
+        base+=vec3(.21,.43,.45)*(crest*.24+rim*.20)*(.48+.52*grazing);
+      }
+      if(uMaterial>8.5&&uMaterial<9.5){
+        float twist=atan(vLocal.z,vLocal.x)*2.0+p.y*55.0;
+        float braid=smoothstep(-.85,.35,sin(twist));
+        base*=mix(.71,1.18,braid);
+      }
       if(uMaterial>5.5&&uMaterial<6.5){
         float along=-vLocal.z;
         float stripe=smoothstep(.37,.85,cos(along*31.0));
@@ -1150,9 +1186,11 @@ function initGL() {
   if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const uniforms={};
-  for (const name of ['Model','View','Scale','Color','Eye','Lamp','Fog','Room','Cat','Emissive','Material','DenGlow','CabinetLight','Laundry']) {
+  for (const name of ['Model','View','Scale','Color','Eye','Lamp','Fog','Room','Cat','Emissive','Material','DenGlow','CabinetLight','FilmTime']) {
     uniforms[name]=gl.getUniformLocation(program,'u'+name);
   }
+  uniforms.RoomLight=gl.getUniformLocation(program,'uRoomLight[0]');
+  uniforms.RoomTint=gl.getUniformLocation(program,'uRoomTint[0]');
   shader={...uniforms,position:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal')};
   gl.enable(gl.DEPTH_TEST);
   gl.enableVertexAttribArray(shader.position);
@@ -1376,6 +1414,13 @@ function den(x,z) {
   world.lock.barrier=obstacle(x,.25,z-.17,.68,.50,.11);
   if(world.level.scene!=='sink') box('29281c',x,.25,z+.34,1.0,.51,.06);
   box('ad9163',x,.028,z-.08,1.02,.044,.64,{material:2});
+  // Riveted brass outside the opening catches the light at mouse height.
+  for(const side of [-1,1]){
+    box('6c4931',x+side*.431,.278,z-.237,.082,.272,.029,{material:5});
+    for(const y of [.17,.39])
+      box('d4ae68',x+side*.431,y,z-.255,.045,.042,.013,{glow:.24,material:5});
+  }
+  box('dec18a',x,.054,z-.365,.86,.011,.046,{glow:.18,material:5});
   for (let i=0;i<6;i++) {
     place('sphere','b9a77d',x+Math.sin(i*2.0)*.43,.037,z-.42-i*.13,.055,.048,.09);
   }
@@ -1408,9 +1453,9 @@ function narrowPass(x,z,w,d,color) {
   box('ad9967',x,.73,z,w+.13,.035,d+.09,{material:2});
 }
 function kitchen() {
-  const green='617267';
+  const green='426e60';
   cabinetRow(-1,4.2,17.2,green);
-  cabinetRow(1,5.9,13.1,'657970');
+  cabinetRow(1,5.9,13.1,'52796a');
   // Island supports and low apron are separate so the floor underneath is traversable.
   solid('55685a',.5,1.33,11.55,4.48,2.18,4.34,{cover:true,material:2});
   box('40382d',.5,2.43,11.55,4.81,.16,4.67);
@@ -1431,7 +1476,10 @@ function kitchen() {
   for(let i=0;i<4;i++) place('sphere',i===1?'987b44':'a96a49',1.38+.14*i,2.95+(i%2)*.065,12.3+.14*(i%2),.27,.27,.27);
   solid('6a7170',8.85,1.02,14.38,2.15,2.04,2.26);
   box('384345',7.754,1.08,14.38,.043,1.04,1.83);
-  box('b67a49',7.725,1.02,14.38,.02,.68,1.45,{glow:.22});
+  box('ca8851',7.725,1.02,14.38,.02,.68,1.45,{glow:.57});
+  for(const dz of [-.49,.49]){
+    box('cdb68d',7.686,1.53,14.38+dz,.041,.069,.15,{material:5});
+  }
   box('222e2c',7.709,1.05,14.38,.021,.50,1.27);
   box('aeb0a1',7.658,1.73,14.36,.12,.08,1.63);
   box('2e3a39',8.85,2.06,14.38,2.16,.1,2.27);
@@ -1477,6 +1525,11 @@ function pantry() {
   for(const x of [-3.39,2.29]){
     box('637e77',x,.43,11.55,.04,.67,2.35);
     for(const z of [10.54,10.65,12.45,12.56]) box('dac298',x,.43,z,.052,.67,.042);
+  }
+  for(const z of [10.36,12.74]){
+    box('775e40',-.55,.245,z,5.43,.043,.049,{material:2});
+    for(const x of [-2.44,-2.24,-2.04,.92,1.12,1.32])
+      box('d6b77f',x,.252,z,.104,.015,.056,{glow:.18,material:5});
   }
   for(const xx of [-2.96,1.8]) for(const zz of [10.63,12.48]) {
     place('tube','3e4440',xx,.147,zz,.29,.36,.36,{roll:1.57});
@@ -1525,6 +1578,12 @@ function pantry() {
   makeWindow(-2.1,22.86,2.9,1.72,3.17);
   for(const z of [2.13,8.45,14.82,21.32]) box('514e43',0,4.49,z,16,.27,.23,{material:2});
   pipe(7.02,1.0,2.2,4.38);
+  box('5c5340',-.56,4.23,10.86,.064,.72,.064,{material:5});
+  place('drum','6e6551',-.56,4.00,10.86,.71,.24,.70,{material:5});
+  place('tube','ffd8a1',-.56,3.87,10.86,.55,.038,.55,{glow:.86});
+  const [homeX,homeZ]=world.level.home;
+  box('594837',homeX+.49,.77,homeZ-.17,.26,.22,.14,{material:2});
+  box('e4b070',homeX+.49,.77,homeZ-.25,.14,.13,.045,{glow:.87});
 }
 function climbRail(x,z,bottomY,topY,forward=1,downOnly=false) {
   const front=z-forward*.18;
@@ -1536,11 +1595,9 @@ function climbRail(x,z,bottomY,topY,forward=1,downOnly=false) {
   if(downOnly){
     const ropeZ=lower.z-forward*.16;
     rail.rope={x,z:ropeZ,face:forward<0?0:Math.PI};
-    place('tube','b98852',x,bottomY+height*.5,ropeZ,.059,height,.059,{material:2,glow:.13});
-    for(let y=bottomY+.09,i=0;y<topY;y+=.17,i++){
-      place('drum',i%2?'ddba83':'cba46f',x,y,ropeZ,.063,.035,.063,
-        {roll:i%2?.35:-.35,material:2,glow:.18});
-    }
+    place('tube','b98852',x,bottomY+height*.5,ropeZ,.059,height,.059,{material:9,glow:.13});
+    for(let y=bottomY+.20;y<topY;y+=.50)
+      place('drum','b0936a',x,y,ropeZ,.070,.060,.070,{material:9,glow:.13});
     const span=Math.abs(upper.z-ropeZ);
     box('8c6c4d',x,topY+.038,(upper.z+ropeZ)*.5,.16,.075,span+.17,{material:2});
     place('drum','c39860',x,topY-.034,ropeZ,.17,.15,.16,{glow:.22});
@@ -1557,6 +1614,15 @@ function climbRail(x,z,bottomY,topY,forward=1,downOnly=false) {
   }
   box('e9bf78',x,topY+.008,z+forward*.16,.63,.018,.31,{glow:.25});
 }
+function landingGrip(x,y,z,w,d){
+  // Wear marks repeat on the dry boards and suspended wooden steps.
+  for(const side of [-1,1]){
+    const edge=z+side*(d*.5-.057);
+    box('5d4c39',x,y+.003,edge,w*.86,.006,.079,{material:3});
+    for(const offset of [-.29,0,.29])
+      box('e4c593',x+w*offset,y+.009,edge,w*.12,.012,.043,{glow:.32});
+  }
+}
 function sinkRoom() {
   const x=-2.6, top=1.64;
   solid('bb8252',x,top-.085,6.825,3.76,.17,4.55,{material:2});
@@ -1571,16 +1637,24 @@ function sinkRoom() {
   const near=9.10, far=13.50, waterY=1.39, basin=(near+far)/2;
   solid('434e51',x,.68,basin,3.76,1.36,far-near);
   world.water={x,z:basin,w:3.76,d:far-near,y:waterY};
-  box('1c7187',x,waterY-.016,basin,3.76,.032,far-near,{glow:.35,material:3});
+  box('216b78',x,waterY-.016,basin,3.76,.032,far-near,{glow:.30,material:8});
+  for(const side of [-1,1]){
+    box('7d9b9b',x+side*1.86,waterY+.016,basin,.048,.044,far-near,{material:5});
+    box('385957',x+side*1.85,waterY+.039,basin,.026,.011,far-near,{material:5});
+  }
   for(const [dx,z,w,d,color] of [[-.16,10.0,1.1,.78,'ce984f'],[.24,11.46,.98,.74,'cfcead'],[-.19,12.81,1.05,.74,'b4875a']]){
     solid(color,x+dx,(top+1.36)*.5,z,w,top-1.36,d,{material:2,glow:.17});
-    box('edd295',x+dx,top+.008,z-d*.35,w*.81,.016,.036,{glow:.40});
+    landingGrip(x+dx,top,z,w,d);
+    for(const side of [-1,1])
+      box('baa87f',x+dx+side*(w*.5-.022),top-.035,z,.025,.031,d*.84,{material:5});
   }
   solid('647d7e',x,top*.5,14.46,3.76,top,1.92,{material:2});
   for(let i=0;i<6;i++) box('b0c4bf',x+.85+i*.12,top+.006,14.49,.033,.013,1.64);
   climbRail(x,15.42,0,top,-1,true);
   world.can={x:-1.34,y:top,z:14.38,edgeX:x+3.76/2,landing:point(.76,12.96),pushedAt:null,landed:false,remoteElapsed:null};
 
+  box('3e5b59',-6.34,2.96,10.75,.79,.21,1.12,{material:5});
+  box('c2e2d6',-5.96,2.855,10.75,.26,.033,.95,{glow:.88,material:5});
   const tap=x-1.66;
   place('tube','87a6a7',tap,1.97,11.57,.22,1.11,.23,{glow:.17});
   solid('819b9d',tap+.31,2.47,11.57,.78,.16,.17,{glow:.17});
@@ -1871,7 +1945,7 @@ function buildStoveCourse(){
   world.course.bridge=obstacle(4.75,2.56,14.63,.38,.08,1.80);
   for(const [x,z,y] of [[2.42,13.65,2.89],[2.42,15.04,3.10],[3.80,15.29,3.32],[4.04,16.66,3.52]]){
     solid('bb976b',x,y-.07,z,.92,.14,.87,wood);
-    box('eac891',x,y+.005,z-.36,.8,.01,.075);
+    landingGrip(x,y,z,.92,.87);
     box('716557',x,y-.23,z,.12,.34,.14);
     for(const dx of [-.35,.35]){
       const cable=4.67-y;
@@ -1880,10 +1954,17 @@ function buildStoveCourse(){
     }
   }
   const lx=5.46,lz=16.68,ly=3.70;
-  solid('677e76',lx,ly-.08,lz,1.30,.16,1.26);
+  solid('58746c',lx,ly-.08,lz,1.30,.16,1.26);
+  box('54675e',lx,ly-.035,lz,1.33,.04,1.29,{material:5});
+  landingGrip(lx,ly,lz,1.12,1.17);
   place('drum','819184',lx,ly-.188,lz,1.07,.235,1.07,{material:5});
   place('tube','d3b37c',lx,ly-.306,lz,.89,.033,.89,{material:5});
   place('sphere','ffdf9f',lx,ly-.329,lz,.66,.26,.66,{glow:.93});
+  for(let i=0;i<8;i++){
+    const angle=i*TAU/8;
+    box('b49a6c',lx+Math.sin(angle)*.52,ly-.164,lz+Math.cos(angle)*.52,
+      .044,.12,.032,{yaw:angle,material:5});
+  }
   for(const dx of [-.49,.49])box('625749',lx+dx,4.17,lz,.035,.94,.035);
   climbRail(lx,17.31,0,ly,-1,true);
 }
@@ -2121,13 +2202,14 @@ function softwareGeometry(item) {
   software.objects.set(item,tris);
   return tris;
 }
-function softwareStart(level,actor,fog,denGlow) {
+function softwareStart(level,actor,fog,denGlow,art) {
   software.pixels.fill(color32(...fog.map(channel=>Math.round(channel*255))));
   software.depth.fill(0);
   software.fog=fog;
   software.level=level;
   software.actor=actor;
   software.denGlow=denGlow;
+  software.art=art;
 }
 function shadeSoftwareCabinet(fade,crack){
   const {width,height,depth,frame}=software;
@@ -2200,6 +2282,17 @@ function softwareDraw(item) {
     const ambient=Math.max(0,nx*-.48+ny*.65-nz*.35);
     const warmth=(.16+key)/(1+d2*.033);
     const light=[.48+ambient*.23+warmth*1.35,.55+ambient*.33+warmth*.88,.60+ambient*.39+warmth*.48];
+    const art=software.art;
+    if(art){
+      for(let i=0;i<2;i++){
+        const [x,y,z,falloff]=art.lights[i];
+        const dx=x-cx,dy=y-cy,dz=z-cz;
+        const d2=dx*dx+dy*dy+dz*dz;
+        const incidence=Math.max(0,(nx*dx+ny*dy+nz*dz)/Math.sqrt(Math.max(.0001,d2)));
+        const bounce=(.095+.70*incidence)/(1+d2*falloff);
+        for(let channel=0;channel<3;channel++)light[channel]+=art.lightColors[i*3+channel]*bounce;
+      }
+    }
     const grit=material===2?.94+Math.sin(cx*2.1+cy*29.3+cz*12.7)*.065:1;
     const dist=Math.hypot(ex-cx,ey-cy,ez-cz);
     const haze=Math.min(.66,1-Math.exp(-dist*dist*.00155))*(1-.45*glow);
@@ -2296,21 +2389,22 @@ function bakeFloorShade(){
 }
 function environment(level) {
   const half=level.width/2, depth=level.depth, [hx,hz]=level.home;
-  box(level.scene==='kitchen'?'846750':level.scene==='laundry'?'77766a':'93806b',0,-.08,depth/2,level.width+.3,.16,depth+.3,{material:1});
-  box('637774',0,4.75,depth/2,level.width,.17,depth);
+  const art=roomArt[level.scene];
+  box(art.floor,0,-.08,depth/2,level.width+.3,.16,depth+.3,{material:1});
+  box(art.ceiling,0,4.75,depth/2,level.width,.17,depth);
   for(const side of [-1,1]) {
-    box('77827a',side*(half+.09),2.3,depth/2,.18,4.6,depth);
+    box(art.wall,side*(half+.09),2.3,depth/2,.18,4.6,depth);
     box('ac9174',side*(half-.05),.19,depth/2,.12,.38,depth,{material:2});
     box('565b4f',side*(half-.05),.42,depth/2,.12,.07,depth);
     for(let z=1.2;z<depth;z+=1.23){
-      box('858d82',side*(half-.012),1.29,z,.030,1.36,1.18);
+      box(art.panel,side*(half-.012),1.29,z,.030,1.36,1.18);
       box('66746e',side*(half-.032),2.01,z,.036,.042,1.2);
     }
   }
-  box('6c7c73',0,2.3,-.09,level.width,4.6,.18);
-  box('53655f',0,2.62,depth+.07,level.width,4.06,.14);
+  box(art.wall,0,2.3,-.09,level.width,4.6,.18);
+  box(art.rear,0,2.62,depth+.07,level.width,4.06,.14);
   for(const [start,end] of [[-half,hx-.34],[hx+.34,half]]) {
-    box('53655f',(start+end)/2,.29,depth+.07,end-start,.60,.14);
+    box(art.rear,(start+end)/2,.29,depth+.07,end-start,.60,.14);
     box('ad9677',(start+end)/2,.12,depth-.064,end-start,.24,.12,{material:2});
   }
   box('43443b',hx,1.75,depth-.07,1.10,.048,.18);
@@ -2320,7 +2414,7 @@ function environment(level) {
   place('drum','88744b',sx,4.22,sz,.93,.37,.93);
   place('tube','ffe3a2',sx,4.044,sz,.76,.05,.76,{glow:1});
   place('sphere','fff6ce',sx,4.018,sz,.26,.16,.26,{glow:1});
-  const debrisCount=level.scene==='laundry'?30:92;
+  const debrisCount=level.scene==='laundry'?24:44;
   for(let i=0;i<debrisCount;i++){
     const x=Math.sin(i*45.17)*half*.96, z=.7+(Math.sin(i*34.29)+1)*.5*(depth-1.5);
     const size=.022+Math.abs(Math.cos(i*1.28))*.075;
@@ -2518,12 +2612,13 @@ function drawFood(food) {
 function drawWater(filmTime) {
   const water=world.water;
   if(!water) return;
-  for(let i=0;i<9;i++){
-    const phase=(i*.111+filmTime*.085)%1;
+  for(let i=0;i<13;i++){
+    const phase=(i/13+filmTime*.085)%1;
     const z=water.z+(phase-.5)*(water.d-.15);
     const x=water.x+Math.sin(i*4.31+filmTime*.72)*1.1;
-    const width=.20+Math.sin(phase*Math.PI)*(i%3)*.21;
-    draw(element('box',i%3===0?'81c5cc':'4895aa',x,water.y+.004,z,width,.007,.016,{glow:.57}));
+    const width=.09+Math.pow(Math.sin(phase*Math.PI),2)*(i%4)*.23;
+    draw(element('box',i%3===0?'a0d8d4':'4f98a3',x,water.y+.007,z,width,.006,.009,
+      {yaw:.12*Math.sin(i*2.1+filmTime),glow:.47}));
   }
 }
 const CAN_DROP_START=.28, CAN_IMPACT=.84, CAN_SETTLED=1.34;
@@ -2617,14 +2712,17 @@ function render(dt, filmTime) {
     mode==='menu'?{x:3.3+Math.sin(filmTime*.63)*.5,z:5.6,yaw:-2.63,gait:filmTime*1.5,speed:.5,phase:'patrol'}:cat;
   const cabinetFade=inCage?0:world.course?.darkness||0;
   const crack=cabinetFade>.006?clamp(world.course.doorAngle/.23,0,1):0;
-  if(software) softwareStart(level,actor,fog,denGlow);
+  const art=inside?null:roomArt[level.scene];
+  if(software) softwareStart(level,actor,fog,denGlow,art);
   else {
     gl.clearColor(...fog,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(shader.View,false,view.matrix);
     gl.uniform3fv(shader.Eye,view.position);
     gl.uniform3fv(shader.Lamp,level.light);
     gl.uniform2f(shader.CabinetLight,cabinetFade,crack);
-    gl.uniform1f(shader.Laundry,level.scene==='laundry'?1:0);
+    gl.uniform4fv(shader.RoomLight,roomArt[level.scene].lightPositions);
+    gl.uniform3fv(shader.RoomTint,art?.lightColors??noRoomLights);
+    gl.uniform1f(shader.FilmTime,filmTime%180);
     gl.uniform3fv(shader.Fog,fog);
     gl.uniform2f(shader.Room,level.width/2,level.depth);
     gl.uniform3f(shader.Cat,actor.x,actor.z,1);
