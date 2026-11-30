@@ -943,7 +943,7 @@ function rgb(hex) {
 const levels = [
   {
     title:'灯熄后的厨房', intro:'收集食物上的数字，打开墙洞的锁。', width:20, depth:22,
-    spawn:[0,1.22,.04], home:[0,21.60], light:[-4,4.8,14], fog:'263d40',
+    spawn:[0,1.22,.04], home:[0,21.60], light:[-2.65,3.55,8.42], fog:'343949',
     food:[[-6.87,12.35,'面包屑','eeb269'],[6.45,16.35,'奶酪','ffa74b'],[4.12,7.42,'饼干屑','d19765']],
     patrol:[[4.9,5.6],[5.25,11.9],[4.5,18.5],[-4.8,18.5],[-5.35,10.8],[-4.8,3.17]],
     scene:'kitchen'
@@ -980,8 +980,9 @@ const levels = [
 ];
 const roomArt = {
   kitchen:{
-    floor:'a08772',wall:'768578',panel:'a4a89b',ceiling:'516561',rear:'65776f',
-    lights:[[-3.55,2.96,21.51,.11,'6199bc'],[7.55,1.16,14.38,.60,'f19352']]
+    painted:true,
+    floor:'967054',wall:'656875',panel:'787c80',ceiling:'55535b',rear:'656c80',
+    lights:[[-3.55,3.05,21.48,.082,'629be4'],[-3.40,3.49,15.70,.19,'edac68']]
   },
   pantry:{
     floor:'9a815f',wall:'756955',panel:'9b896a',ceiling:'564d40',rear:'695c49',
@@ -1072,6 +1073,7 @@ function initGL() {
     uniform vec4 uRoomLight[2];
     uniform vec3 uRoomTint[2];
     uniform float uFilmTime;
+    uniform float uPaintedKitchen;
     uniform vec2 uRoom;
     uniform sampler2D uShade;
     uniform float uEmissive;
@@ -1100,6 +1102,16 @@ function initGL() {
       float wash=1.0/(1.0+dot(delta,delta)*0.033);
       vec3 light=vec3(0.48,0.55,0.60)+cool*vec3(0.23,0.33,0.39)+wash*(0.16+key)*vec3(1.35,0.88,0.48);
       vec3 p=vPosition;
+      if(uPaintedKitchen>.5){
+        float pool=(.12+key)/(1.0+dot(delta,delta)*.069);
+        float bounced=.34+.66*cool;
+        light=vec3(.49,.48,.52)+bounced*vec3(.20,.25,.37)+pool*vec3(1.30,.81,.38);
+        // A spill on the floor and nearby furniture keeps the warm pool soft and localized.
+        vec2 floorOffset=(p.xz-uLamp.xz)*vec2(.36,.31);
+        light+=vec3(.26,.147,.068)*exp(-dot(floorOffset,floorOffset))*(.28+.72*max(normal.y,0.0));
+        vec2 denOffset=(p.xz-vec2(.05,21.34))*vec2(1.6,1.0);
+        light+=vec3(.42,.22,.075)*exp(-dot(denOffset,denOffset))*(1.0-smoothstep(.2,.8,p.y));
+      }
       for(int i=0;i<2;++i){
         vec3 offset=uRoomLight[i].xyz-p;
         float distanceSquared=dot(offset,offset);
@@ -1115,7 +1127,15 @@ function initGL() {
         light+=vec3(1.43,0.77,0.26)*pool;
       }
       float texture=0.96+0.085*noise(p*4.4);
-      if (uMaterial>0.5 && uMaterial<1.5) {
+      if(uPaintedKitchen>.5&&uMaterial>.5&&uMaterial<1.5){
+        float row=floor((p.x+10.0)/.73);
+        float along=p.z/2.68+hash(vec3(row,.6,2.0));
+        float edge=min(fract(along),1.0-fract(along));
+        float across=fract((p.x+10.0)/.73);
+        float seam=smoothstep(.006,.03,min(edge,min(across,1.0-across)));
+        float pigment=.92+.13*hash(vec3(row,floor(along),.2));
+        texture*=mix(.83,pigment,seam)*(.93+.14*noise(p*vec3(3.6,1.0,1.6)));
+      } else if (uMaterial>0.5 && uMaterial<1.5) {
         vec2 tile=p.xz/1.28+vec2(0.5);
         vec2 edge=min(fract(tile),1.0-fract(tile));
         float joints=smoothstep(0.006,0.042,min(edge.x,edge.y));
@@ -1135,8 +1155,21 @@ function initGL() {
         texture*=mix(0.48,1.0,smoothstep(0.0,1.2,min(border.x,border.y)));
         if(uCat.z>0.0){float s=length((p.xz-uCat.xy)*vec2(1.15,0.8)); texture*=mix(0.47,1.0,smoothstep(0.1,1.05,s));}
       }
-      vec3 base=mix(light*uColor*texture,uColor,uEmissive);
-      if(uMaterial>.5 && uMaterial<1.5){
+      vec3 color=uColor;
+      if(uMaterial>9.5&&uMaterial<11.5){
+        float washMarks=noise(p*1.31);
+        float paintDabs=noise(p*vec3(4.8,5.7,4.5)+washMarks*.65);
+        color*=.89+.12*washMarks+.12*paintDabs;
+        if(uMaterial<10.5){
+          vec3 edgeMask=vec3(1.0)-step(vec3(.72),abs(normal));
+          vec3 rim=(vec3(.5)-abs(vLocal))*edgeMask+(vec3(1.0)-edgeMask);
+          float wear=(1.0-smoothstep(.025,.105,min(rim.x,min(rim.y,rim.z))))*
+            smoothstep(.56,.75,noise(p*vec3(8.0,5.1,7.4)))*.50;
+          color=mix(color,vec3(.60,.426,.265),wear);
+        }
+      }
+      vec3 base=mix(light*color*texture,color,uEmissive);
+      if(uMaterial>.5 && uMaterial<1.5&&uPaintedKitchen<.5){
         vec3 halfDir=normalize(normalize(delta)+normalize(uEye-p));
         base+=vec3(.09,.072,.054)*wash*pow(max(dot(normal,halfDir),0.),9.);
       }
@@ -1161,6 +1194,12 @@ function initGL() {
       if(uMaterial>6.5&&uMaterial<7.5){
         float coat=smoothstep(.12,.49,vLocal.y+.09*noise(vLocal*5.0));
         base*=mix(vec3(1.0),vec3(.74,.63,.52),coat);
+        if(uPaintedKitchen>.5){
+          float patches=sin(vLocal.z*11.0+abs(vLocal.x)*1.8+vLocal.y*2.8+
+            1.6*noise(vLocal*6.0));
+          base*=mix(vec3(1.0),vec3(.79,.69,.57),smoothstep(.49,.82,patches)*
+            smoothstep(-.13,.18,vLocal.y)*.56);
+        }
       }
       float depth=distance(vPosition,uEye);
       float haze=clamp(1.0-exp(-depth*depth*0.00155),0.0,0.66);
@@ -1185,7 +1224,7 @@ function initGL() {
   if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const uniforms={};
-  for (const name of ['Model','View','Scale','Color','Eye','Lamp','Fog','Room','Cat','Emissive','Material','DenGlow','CabinetLight','FilmTime']) {
+  for (const name of ['Model','View','Scale','Color','Eye','Lamp','Fog','Room','Cat','Emissive','Material','DenGlow','CabinetLight','FilmTime','PaintedKitchen']) {
     uniforms[name]=gl.getUniformLocation(program,'u'+name);
   }
   uniforms.RoomLight=gl.getUniformLocation(program,'uRoomLight[0]');
@@ -1475,13 +1514,15 @@ function den(x,z) {
 }
 function cabinetRow(side,start,end,color) {
   const x=side*(world.level.width/2-.97), length=end-start, middle=(start+end)/2;
-  solid(color,x,1.18,middle,1.95,1.84,length,{cover:true});
+  const paint={material:10};
+  solid(color,x,1.18,middle,1.95,1.84,length,{...paint,cover:true});
   box('b99872',x,2.21,middle,2.08,.19,length+.13,{material:2});
   box('524f3e',x,2.10,middle,2.05,.10,length+.13);
   for(let z=start+.54;z<end;z+=1.06){
     const inner=x-side*.982;
     box('2d3a32',inner,1.30,z,.065,1.51,.98);
-    box(color,inner-side*.043,1.31,z,.07,1.38,.86,{material:2});
+    box(color,inner-side*.043,1.31,z,.07,1.38,.86,paint);
+    box('7f8f6b',inner-side*.078,1.62,z,.022,.050,.72,paint);
     box('a48e69',inner-side*.10,1.75,z,.075,.065,.32);
     box('493f33',x,.13,z-.35,1.72,.25,.10);
   }
@@ -1501,11 +1542,11 @@ function narrowPass(x,z,w,d,color) {
   box('ad9967',x,.73,z,w+.13,.035,d+.09,{material:2});
 }
 function kitchen() {
-  const green='426e60';
+  const green='607c57';
   cabinetRow(-1,4.2,17.2,green);
-  cabinetRow(1,5.9,13.1,'52796a');
+  cabinetRow(1,5.9,13.1,'708259');
   // Island supports and low apron are separate so the floor underneath is traversable.
-  world.pawCover=solid('55685a',.5,1.33,11.55,4.48,2.18,4.34,{cover:true,material:2});
+  world.pawCover=solid('6c7d52',.5,1.33,11.55,4.48,2.18,4.34,{cover:true,material:10});
   world.tableCap={x:.52,z:11.55,direction:0,rolledAt:null,landed:false,remoteElapsed:null};
   world.wallEcho={x:-9.875,z:3.28,calledAt:null,answered:false};
   const echo=world.wallEcho;
@@ -1516,14 +1557,14 @@ function kitchen() {
     box('d3ad72',echo.x+.027,.055,echo.z+offset,.027,.016,.071,{material:2});
   }
   box('40382d',.5,2.43,11.55,4.81,.16,4.67);
-  box('ba9370',.5,2.57,11.55,4.87,.14,4.74,{material:2});
-  for(const dx of [-1.99,1.99]) for(const dz of [-1.88,1.88]) solid('534d38',.5+dx,.15,11.55+dz,.22,.30,.21);
+  box('b88e56',.5,2.57,11.55,4.87,.14,4.74,{material:10});
+  for(const dx of [-1.99,1.99]) for(const dz of [-1.88,1.88]) solid('7e6547',.5+dx,.15,11.55+dz,.22,.30,.21,{material:10});
   for(const dx of [-1.47,0,1.47]) {
-    box('768575',.5+dx,1.49,9.34,1.27,1.48,.1,{material:2});
+    box('829368',.5+dx,1.49,9.34,1.27,1.48,.1,{material:10});
     box('b4a27e',.5+dx,1.93,9.25,.31,.08,.14);
   }
   for (const z of [10.13,11.55,12.99]) {
-    box('788779',2.78,1.45,z,.103,1.47,1.27,{material:2});
+    box('809269',2.78,1.45,z,.103,1.47,1.27,{material:10});
     box('948468',2.88,1.97,z,.12,.073,.34);
   }
   box('6b4c36',.8,2.66,11.3,1.39,.058,.83,{material:2});
@@ -1554,12 +1595,49 @@ function kitchen() {
   box('aab5ad',-7.9,2.34,19.28,2.54,.043,.12);
   box('ad9d83',-6.94,1.41,19.15,.10,.94,.14);
   box('ad9d83',-6.94,2.92,19.15,.10,.57,.14);
-  makeWindow(-3.55,21.87,3.68,2.43,2.96);
+  dressPaintedKitchen();
   box('5e5140',5.40,2.55,21.73,3.76,.12,.38,{material:2});
   for(let i=0;i<5;i++) jar(4.00+i*.59,2.61,21.63,['a47455','788477','8b4541','aa8b59','7a7e66'][i],.9+i%2*.16);
   for (const x of [-6,-.2,5.4]) box('3d4e4c',x,4.58,11.0,.23,.28,22,{material:2});
   pipe(-7.68,1.22,2.16,4.31);
   pipe(-7.93,1.22,2.19,4.35);
+}
+function kitchenPendant(x,y,z,size){
+  box('45362f',x, (4.66+y)*.5,z,.057,4.66-y,.057);
+  place('drum','a36b3b',x,y+.09,z,size*.66,.31,size*.66,{material:11});
+  place('drum','b77942',x,y-.035,z,size,.177,size,{material:11});
+  place('tube','bb8149',x,y-.117,z,size*1.025,.041,size*1.025,{material:2});
+  place('tube','eed095',x,y-.141,z,size*.83,.031,size*.83,{glow:.88});
+  place('sphere','ffe2ad',x,y-.169,z,size*.34,.136,size*.34,{glow:.94});
+}
+function dressPaintedKitchen(){
+  makeWindow(-3.55,21.87,3.68,2.43,2.96);
+  const rear=21.64;
+  for(const [dx,dy,w] of [[-.99,-.81,.62],[-.51,-.65,.39],[.48,-.78,.60],[1.19,-.64,.53]]){
+    place('sphere','314455',-3.55+dx,2.96+dy,rear,w,.24,.029,{roll:dx*.32,glow:.38});
+  }
+  kitchenPendant(-3.40,3.66,15.70,1.48);
+  // Folded cloth on the island stops well above the crawl gap.
+  box('d4bc8d',1.55,2.655,9.47,.52,.018,.37,{material:11});
+  for(let i=0;i<4;i++){
+    const length=.69+.04*Math.sin(i*2.2), z=9.17+.024*Math.cos(i*1.7);
+    const x=1.36+i*.126;
+    box(i%2?'c6a87f':'d3b991',x,2.618-length*.5,z,.132,length,.046,{roll:(i-1.5)*.044,material:11});
+    box('a76149',x,2.08+i*.011,z-.027,.135,.068,.012,{roll:(i-1.5)*.044,material:11});
+  }
+  // A potted vine sits above the far window ledge.
+  const plantX=-4.94, plantZ=21.47;
+  place('drum','a86b4b',plantX,1.74,plantZ,.34,.31,.34,{material:11});
+  place('tube','644d37',plantX,1.90,plantZ,.285,.023,.285);
+  for(let i=0;i<9;i++){
+    const along=i*.095;
+    const x=plantX+.19+along*.42+Math.sin(i*1.6)*.085;
+    const y=1.84-along;
+    place('sphere',i%2?'667a54':'526347',x,y,plantZ-.15,.29,.15,.055,
+      {roll:i%2?.69:-.65,material:11});
+  }
+  box('735a41',.51,.80,21.23,.16,.19,.12,{material:10});
+  place('sphere','e4b876',.51,.80,21.159,.094,.11,.027,{glow:.86});
 }
 function pantry() {
   for(const side of [-1,1]) {
@@ -2374,6 +2452,7 @@ function softwareTriangle(a,b,c,fill,texture,base) {
   const xu=a.xq-c.xq,xv=b.xq-c.xq,zu=a.zq-c.zq,zv=b.zq-c.zq;
   const [r,g,blue]=base,[fr,fg,fb]=fog,[lx,ly,lz]=level.light;
   const room=level.width/2;
+  const plankFloor=software.art?.painted&&texture===1;
   for(let y=minY;y<=maxY;y++){
     let u=ux*(minX+.5-c.x)+uy*(y+.5-c.y), v=vx*(minX+.5-c.x)+vy*(y+.5-c.y);
     let index=y*width+minX;
@@ -2387,10 +2466,12 @@ function softwareTriangle(a,b,c,fill,texture,base) {
         continue;
       }
       const z=1/q, wx=(c.xq+u*xu+v*xv)*z, wz=(c.zq+u*zu+v*zv)*z;
-      const tx=wx/1.28+.5,tz=wz/1.28+.5, ix=Math.floor(tx),iz=Math.floor(tz);
+      const tx=plankFloor?(wx+room)/.73:wx/1.28+.5, ix=Math.floor(tx);
+      const tz=plankFloor?wz/2.68+(ix*.618)%1:wz/1.28+.5, iz=Math.floor(tz);
       const edge=Math.min(tx-ix,ix+1-tx,tz-iz,iz+1-tz);
       const hash=((Math.imul(ix,124683)^Math.imul(iz,453311))>>>2)%41;
       let value=texture===1?.66+clamp((edge-.006)*28,0,1)*(.29+hash*.002):.96+.04*Math.sin(wx*2.1+wz*.83);
+      if(plankFloor) value=.83+clamp((edge-.006)*38,0,1)*(.09+hash*.003);
       if(texture===1){
         const ix=clamp(Math.floor((wx+room)*shadeSize/level.width),0,shadeSize-1);
         const iz=clamp(Math.floor(wz*shadeSize/world.level.depth),0,shadeSize-1);
@@ -2448,17 +2529,18 @@ function environment(level) {
   const art=roomArt[level.scene];
   box(art.floor,0,-.08,depth/2,level.width+.3,.16,depth+.3,{material:1});
   box(art.ceiling,0,4.75,depth/2,level.width,.17,depth);
+  const plaster=art.painted?{material:11}:undefined;
   for(const side of [-1,1]) {
-    box(art.wall,side*(half+.09),2.3,depth/2,.18,4.6,depth);
+    box(art.wall,side*(half+.09),2.3,depth/2,.18,4.6,depth,plaster);
     box('ac9174',side*(half-.05),.19,depth/2,.12,.38,depth,{material:2});
     box('565b4f',side*(half-.05),.42,depth/2,.12,.07,depth);
     for(let z=1.2;z<depth;z+=1.23){
-      box(art.panel,side*(half-.012),1.29,z,.030,1.36,1.18);
+      box(art.panel,side*(half-.012),1.29,z,.030,1.36,1.18,plaster);
       box('66746e',side*(half-.032),2.01,z,.036,.042,1.2);
     }
   }
   box(art.wall,0,2.3,-.09,level.width,4.6,.18);
-  box(art.rear,0,2.62,depth+.07,level.width,4.06,.14);
+  box(art.rear,0,2.62,depth+.07,level.width,4.06,.14,plaster);
   for(const [start,end] of [[-half,hx-.34],[hx+.34,half]]) {
     box(art.rear,(start+end)/2,.29,depth+.07,end-start,.60,.14);
     box('ad9677',(start+end)/2,.12,depth-.064,end-start,.24,.12,{material:2});
@@ -2466,10 +2548,13 @@ function environment(level) {
   box('43443b',hx,1.75,depth-.07,1.10,.048,.18);
   den(hx,hz);
   const [sx,,sz]=level.light;
-  box('3d3830',sx,4.49,sz,.13,.5,.14);
-  place('drum','88744b',sx,4.22,sz,.93,.37,.93);
-  place('tube','ffe3a2',sx,4.044,sz,.76,.05,.76,{glow:1});
-  place('sphere','fff6ce',sx,4.018,sz,.26,.16,.26,{glow:1});
+  if(art.painted) kitchenPendant(sx,3.73,sz,1.62);
+  else {
+    box('3d3830',sx,4.49,sz,.13,.5,.14);
+    place('drum','88744b',sx,4.22,sz,.93,.37,.93);
+    place('tube','ffe3a2',sx,4.044,sz,.76,.05,.76,{glow:1});
+    place('sphere','fff6ce',sx,4.018,sz,.26,.16,.26,{glow:1});
+  }
   const debrisCount=level.scene==='laundry'?24:44;
   for(let i=0;i<debrisCount;i++){
     const x=Math.sin(i*45.17)*half*.96, z=.7+(Math.sin(i*34.29)+1)*.5*(depth-1.5);
@@ -2846,6 +2931,7 @@ function render(dt, filmTime) {
     gl.uniform4fv(shader.RoomLight,roomArt[level.scene].lightPositions);
     gl.uniform3fv(shader.RoomTint,art?.lightColors??noRoomLights);
     gl.uniform1f(shader.FilmTime,filmTime%(TAU/.62));
+    gl.uniform1f(shader.PaintedKitchen,art?.painted?1:0);
     gl.uniform3fv(shader.Fog,fog);
     gl.uniform2f(shader.Room,level.width/2,level.depth);
     gl.uniform3f(shader.Cat,actor.x,actor.z,1);
