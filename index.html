@@ -1078,6 +1078,7 @@ function initGL() {
     uniform sampler2D uShade;
     uniform float uEmissive;
     uniform float uMaterial;
+    uniform float uCatLids;
     varying vec3 vPosition;
     varying vec3 vNormal;
     varying vec3 vLocal;
@@ -1181,10 +1182,10 @@ function initGL() {
         texture*=.89+.15*noise(p*vec3(6.8,5.4,3.1));
       }
       if(uMaterial>12.5&&uMaterial<13.5){
-        float mouth=smoothstep(.28,.51,vLocal.z)*
-          (1.0-smoothstep(-.23,-.06,vLocal.y))*(1.0-smoothstep(.082,.24,abs(vLocal.x)));
+        float mouth=smoothstep(.24,.51,vLocal.z)*
+          (1.0-smoothstep(-.23,-.09,vLocal.y))*(1.0-smoothstep(.086,.28,abs(vLocal.x)));
         float cheekLine=abs(vLocal.x)-(.28+.19*vLocal.y);
-        float mark=(1.0-smoothstep(.044,.108,abs(cheekLine)))*smoothstep(.06,.36,vLocal.y)*.34;
+        float mark=(1.0-smoothstep(.044,.108,abs(cheekLine)))*smoothstep(.06,.36,vLocal.y)*.20;
         color=mix(color,vec3(.64,.37,.213),mark);
         color=mix(color,vec3(.84,.704,.574),mouth*.90);
       }
@@ -1200,6 +1201,16 @@ function initGL() {
         color=mix(color,vec3(.847,.708,.565),max(sock,max(chest,belly))*.91);
       }
       vec3 base=mix(light*color*texture,color,uEmissive);
+      if(uMaterial>12.5&&uMaterial<13.5&&vLocal.z>.01){
+        vec2 eye=vec2(abs(vLocal.x)-.237,(vLocal.y-.063)/uCatLids);
+        float radius=length(eye/vec2(.099,.105));
+        float oval=1.0-smoothstep(.85,1.03,radius);
+        vec3 iris=mix(vec3(.365,.238,.185),vec3(.59,.401,.287),smoothstep(.53,1.0,radius));
+        float shine=length(vec2(vLocal.x-sign(vLocal.x)*.237+.028,eye.y-.037));
+        float gleam=(1.0-smoothstep(.015,.030,shine))*smoothstep(.46,.85,uCatLids);
+        vec3 paintedEye=mix(iris*light,iris,.30);
+        base=mix(base,mix(paintedEye,vec3(.88,.779,.633),gleam*.88),oval);
+      }
       if(uMaterial>.5 && uMaterial<1.5&&uPaintedKitchen<.5){
         vec3 halfDir=normalize(normalize(delta)+normalize(uEye-p));
         base+=vec3(.09,.072,.054)*wash*pow(max(dot(normal,halfDir),0.),9.);
@@ -1245,7 +1256,7 @@ function initGL() {
   if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const uniforms={};
-  for (const name of ['Model','View','Scale','Color','Eye','Lamp','Fog','Room','Cat','Emissive','Material','DenGlow','CabinetLight','FilmTime','PaintedKitchen']) {
+  for (const name of ['Model','View','Scale','Color','Eye','Lamp','Fog','Room','Cat','Emissive','Material','CatLids','DenGlow','CabinetLight','FilmTime','PaintedKitchen']) {
     uniforms[name]=gl.getUniformLocation(program,'u'+name);
   }
   uniforms.RoomLight=gl.getUniformLocation(program,'uRoomLight[0]');
@@ -2572,7 +2583,10 @@ function softwareGeometry(item) {
       (data[i]+data[i+6]+data[i+12])/3,
       (data[i+1]+data[i+7]+data[i+13])/3,
       (data[i+2]+data[i+8]+data[i+14])/3):item.color;
-    tris.push({vertices,normal:n.map(value=>value/length),center,tint});
+    const eyes=item.type==='catHead'&&i<data.length*.5
+      ?[0,6,12].map(offset=>[data[i+offset],data[i+offset+1]])
+      :null;
+    tris.push({vertices,normal:n.map(value=>value/length),center,tint,eyes});
   }
   software.objects.set(item,tris);
   return tris;
@@ -2583,9 +2597,9 @@ function softwareCatCoat(color,material,x,y,z){
     return t*t*(3-2*t);
   };
   if(material===13){
-    const mouth=fade(.28,.51,z)*(1-fade(-.23,-.06,y))*(1-fade(.082,.24,Math.abs(x)));
+    const mouth=fade(.24,.51,z)*(1-fade(-.23,-.09,y))*(1-fade(.086,.28,Math.abs(x)));
     const cheek=Math.abs(x)-(.28+.19*y);
-    const mark=(1-fade(.044,.108,Math.abs(cheek)))*fade(.06,.36,y)*.34;
+    const mark=(1-fade(.044,.108,Math.abs(cheek)))*fade(.06,.36,y)*.20;
     const ginger=[.64,.37,.213],cream=[.84,.704,.574];
     return color.map((channel,i)=>mix(mix(channel,ginger[i],mark),cream[i],mouth*.90));
   }
@@ -2651,7 +2665,12 @@ function clipNear(vertices) {
     if(a.z>=near) clipped.push(a);
     if((a.z>=near)===(b.z>=near)) continue;
     const t=(near-a.z)/(b.z-a.z);
-    clipped.push({x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),z:near,wx:mix(a.wx,b.wx,t),wz:mix(a.wz,b.wz,t)});
+    const point={x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),z:near,wx:mix(a.wx,b.wx,t),wz:mix(a.wz,b.wz,t)};
+    if(a.faceX!==undefined){
+      point.faceX=mix(a.faceX,b.faceX,t);
+      point.faceY=mix(a.faceY,b.faceY,t);
+    }
+    clipped.push(point);
   }
   return clipped;
 }
@@ -2664,14 +2683,16 @@ function softwareDraw(item) {
   for(const tri of softwareGeometry(item)){
     const [cx,cy,cz]=tri.center, [nx,ny,nz]=tri.normal;
     if((ex-cx)*nx+(ey-cy)*ny+(ez-cz)*nz<-.0001) continue;
-    const points=tri.vertices.map(([x,y,z])=>{
+    const points=tri.vertices.map(([x,y,z],i)=>{
       const dx=x-ex,dy=y-ey,dz=z-ez;
-      return {x:dx*right[0]+dz*right[2],y:dx*up[0]+dy*up[1]+dz*up[2],z:dx*forward[0]+dy*forward[1]+dz*forward[2],wx:x,wz:z};
+      const point={x:dx*right[0]+dz*right[2],y:dx*up[0]+dy*up[1]+dz*up[2],z:dx*forward[0]+dy*forward[1]+dz*forward[2],wx:x,wz:z};
+      if(tri.eyes)[point.faceX,point.faceY]=tri.eyes[i];
+      return point;
     });
     if(points.every(p=>p.z<.039 || p.z>62)) continue;
     const polygon=(points.some(p=>p.z<.039)?clipNear(points):points).map(p=>({
       x:width*.5*(1+p.x*view.sx/p.z), y:height*.5*(1-p.y*view.sy/p.z),
-      q:1/p.z, xq:p.wx/p.z, zq:p.wz/p.z
+      q:1/p.z, xq:p.wx/p.z, zq:p.wz/p.z, faceXq:p.faceX/p.z, faceYq:p.faceY/p.z
     }));
     const dx=lx-cx,dy=ly-cy,dz=lz-cz;
     const d2=dx*dx+dy*dy+dz*dz, key=Math.max(0,(dx*nx+dy*ny+dz*nz)/Math.sqrt(d2+.0001));
@@ -2695,10 +2716,31 @@ function softwareDraw(item) {
     const base=tri.tint.map((channel,i)=>Math.round(clamp(mix(mix(channel*light[i]*grit,channel,glow),fog[i],haze),0,1)*255));
     const texture=ny>.65&&(material===1||material===3)?material:0;
     const fill=color32(...base);
-    for(let i=1;i<polygon.length-1;i++) softwareTriangle(polygon[0],polygon[i],polygon[i+1],fill,texture,item.color);
+    const eyePaint=tri.eyes?{lids:item.lids,light,haze,base}:null;
+    for(let i=1;i<polygon.length-1;i++) softwareTriangle(polygon[0],polygon[i],polygon[i+1],fill,texture,item.color,eyePaint);
   }
 }
-function softwareTriangle(a,b,c,fill,texture,base) {
+function softwareCatEye(fill,paint,x,y,fog){
+  const {lids,light,haze,base}=paint;
+  const eyeX=Math.abs(x)-.237, eyeY=(y-.063)/lids;
+  const radius=Math.hypot(eyeX/.099,eyeY/.105);
+  if(radius>=1.03)return fill;
+  const soft=(lo,hi,value)=>{
+    const t=clamp((value-lo)/(hi-lo),0,1);
+    return t*t*(3-2*t);
+  };
+  const outline=soft(.53,1,radius);
+  const oval=1-soft(.85,1.03,radius);
+  const shine=Math.hypot(x-Math.sign(x)*.237+.028,eyeY-.037);
+  const gleam=(1-soft(.015,.030,shine))*soft(.46,.85,lids)*.88;
+  const pupil=[.365,.238,.185], iris=[.59,.401,.287], highlight=[.88,.779,.633];
+  return color32(...base.map((skin,i)=>{
+    const tone=mix(pupil[i],iris[i],outline);
+    const eye=mix(tone*mix(light[i],1,.30),highlight[i],gleam);
+    return Math.round(clamp(mix(skin/255,mix(eye,fog[i],haze),oval),0,1)*255);
+  }));
+}
+function softwareTriangle(a,b,c,fill,texture,base,eyePaint) {
   const {width,height,depth,pixels,level,actor,fog,denGlow}=software;
   const minX=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x)));
   const minY=Math.max(0,Math.floor(Math.min(a.y,b.y,c.y)));
@@ -2724,7 +2766,9 @@ function softwareTriangle(a,b,c,fill,texture,base) {
       if(q<=depth[index]) continue;
       depth[index]=q;
       if(!texture) {
-        pixels[index]=fill;
+        pixels[index]=eyePaint?softwareCatEye(fill,eyePaint,
+          (c.faceXq+u*(a.faceXq-c.faceXq)+v*(b.faceXq-c.faceXq))/q,
+          (c.faceYq+u*(a.faceYq-c.faceYq)+v*(b.faceYq-c.faceYq))/q,fog):fill;
         continue;
       }
       const z=1/q, wx=(c.xq+u*xu+v*xv)*z, wz=(c.zq+u*zu+v*zv)*z;
@@ -2929,13 +2973,8 @@ function setupCat() {
     const roll=-side*.29;
     catPart('catEar',brown,side*.167,1.293,.761,.252,.337,.210,{roll,ear:side});
     catPart('catEar','bc9180',side*.172,1.316,.856,.133,.211,.029,{roll,ear:side});
-    const eye={yaw:side*.56,roll:side*.045,blink:true};
-    catPart('sphere','73513c',side*.145,1.068,1.071,.136,.079,.044,eye);
-    catPart('sphere','b69a61',side*.145,1.067,1.089,.106,.060,.026,{...eye,glow:.08});
-    catPart('sphere','3b2b22',side*.145,1.066,1.102,.052,.047,.012,eye);
-    catPart('sphere','f0e0c4',side*.145-.011,1.078,1.108,.014,.012,.009,{...eye,glow:.26});
   }
-  catPart('sphere','9d6c5f',0,.972,1.189,.072,.041,.042,{});
+  catPart('sphere','b88777',0,.974,1.188,.069,.041,.043,{});
 }
 function setView(x,y,z,yaw,pitch) {
   const sin=Math.sin(yaw), cos=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
@@ -2968,6 +3007,7 @@ function draw(item) {
   gl.uniform3fv(shader.Color,item.color);
   gl.uniform1f(shader.Material,item.material||0);
   gl.uniform1f(shader.Emissive,item.glow||0);
+  if(item.type==='catHead')gl.uniform1f(shader.CatLids,item.lids);
   gl.drawArrays(gl.TRIANGLES,0,item.vertices?item.vertices.length/6:mesh.count);
 }
 const catAnimation={pace:0,crouch:0};
@@ -3113,7 +3153,7 @@ function drawCat(actor, animationTime, dt) {
   const bob=Math.cos(actor.gait*2)*(.016+.026*rush)*Math.min(pace,1);
   const breath=.009*Math.sin(animationTime*4)*(1-clamp(pace,0,1));
   const blinkPhase=(animationTime+.4)%4.7;
-  const lids=blinkPhase<.16?1-.95*Math.sin(blinkPhase*Math.PI/.16):1;
+  const lids=blinkPhase<.24?1-.85*Math.sin(blinkPhase*Math.PI/.24)**2:1;
   const at=(x,z)=>[actor.x+x*cosine+z*sine,actor.z-x*sine+z*cosine];
   const neckY=.96, neckZ=.59;
   const headPitch=prowl*.46;
@@ -3129,9 +3169,8 @@ function drawCat(actor, animationTime, dt) {
   drawCatSkin(actor,bob,breath,prowl,pace,rush);
   for(const part of catShapes) {
     const [x,y,z]=face(part.x,part.y,part.z);
-    const scale=part.blink?[part.scale[0],part.scale[1]*lids,part.scale[2]]:part.scale;
     const earTurn=part.ear?part.ear*(.045+.073*Math.sin(animationTime*2.4+part.ear)):0;
-    draw({...part,scale,matrix:model(x,y,z,scale,actor.yaw+(part.yaw||0),headPitch,(part.roll||0)+earTurn)});
+    draw({...part,lids,matrix:model(x,y,z,part.scale,actor.yaw,headPitch,(part.roll||0)+earTurn)});
   }
   const catDistance=Math.hypot(view.position[0]-actor.x,view.position[2]-actor.z);
   if(catDistance<6.25){
@@ -3144,9 +3183,10 @@ function drawCat(actor, animationTime, dt) {
     }
   }
   if(catDistance<3.3){
-    animalSegment('tube','835d4c',face(0,.960,1.202),face(0,.935,1.190),.006,.006,.001);
+    animalSegment('tube','9b705d',face(0,.960,1.201),face(0,.937,1.191),.006,.006,.001);
     for(const side of [-1,1]){
-      animalSegment('tube','886653',face(0,.935,1.190),face(side*.030,.929,1.182),.005,.005,.001);
+      animalSegment('tube','9b705d',face(0,.937,1.191),face(side*.031,.933,1.187),.005,.005,.001);
+      animalSegment('tube','9b705d',face(side*.031,.933,1.187),face(side*.047,.939,1.185),.004,.004,.001);
     }
   }
   const tailYaw=actor.yaw+Math.sin(animationTime*2.15)*mix(.19,.09,rush);
