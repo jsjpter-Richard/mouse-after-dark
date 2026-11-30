@@ -985,15 +985,15 @@ const roomArt = {
     lights:[[-3.55,3.05,21.48,.082,'629be4'],[-3.40,3.49,15.70,.19,'edac68']]
   },
   pantry:{
-    floor:'9a815f',wall:'756955',panel:'9b896a',ceiling:'564d40',rear:'695c49',
-    lights:[[-.56,3.87,10.86,.19,'c99861'],[4.79,.68,22.15,.75,'f4ab61']]
+    floor:'967a63',wall:'766251',panel:'9f8568',ceiling:'554a42',rear:'766554',
+    lights:[[-.56,3.87,10.86,.17,'dfaa68'],[4.79,.68,22.15,.64,'eab16b']]
   },
   sink:{
-    floor:'788782',wall:'59777a',panel:'899e98',ceiling:'445e65',rear:'4f6a6c',
-    lights:[[-1.10,2.96,18.05,.14,'6babc5'],[-5.80,2.96,10.75,.34,'92cbcd']]
+    floor:'7a8d88',wall:'547879',panel:'8a9f99',ceiling:'47616b',rear:'557979',
+    lights:[[-1.10,2.96,18.05,.12,'77a9cf'],[-5.80,2.96,10.75,.26,'9ed7ce']]
   },
   laundry:{
-    floor:'777b70',wall:'64716a',panel:'9b9b81',ceiling:'4a5956',rear:'526a65',
+    floor:'818378',wall:'697974',panel:'9e9c83',ceiling:'4a5956',rear:'627b76',
     lights:[[5.35,4.016,9.57,.30,'f4b267'],[5.46,3.75,16.68,.38,'ffd488']]
   }
 };
@@ -1245,10 +1245,19 @@ function initGL() {
   gl.enable(gl.DEPTH_TEST);
   gl.enableVertexAttribArray(shader.position);
   gl.enableVertexAttribArray(shader.normal);
-  meshes={teaTowel:upload(teaTowelVertices()),flame:upload(flameVertices(12,8)),catBody:upload(catSurface(18,20,false)),catHead:upload(catSurface(20,18,true)),catTail:upload(tailVertices()),mouseTail:upload(tailVertices(true)),catEar:upload(catEarVertices(10,7)),cheese:upload(cheeseVertices()),box:upload(boxVertices()), sphere:upload(roundVertices(12,7)), tube:upload(tubeVertices(14,1)), cone:upload(tubeVertices(12,0)), drum:upload(tubeVertices(12,.79))};
+  meshes={waterRing:upload(waterRingVertices()),teaTowel:upload(teaTowelVertices()),flame:upload(flameVertices(12,8)),catBody:upload(catSurface(18,20,false)),catHead:upload(catSurface(20,18,true)),catTail:upload(tailVertices()),mouseTail:upload(tailVertices(true)),catEar:upload(catEarVertices(10,7)),cheese:upload(cheeseVertices()),box:upload(boxVertices()), sphere:upload(roundVertices(12,7)), tube:upload(tubeVertices(14,1)), cone:upload(tubeVertices(12,0)), drum:upload(tubeVertices(12,.79))};
 }
 function vertexData(target,position,normal) {
   target.push(...position,...normal);
+}
+function waterRingVertices(){
+  const vertices=[],sides=24;
+  const point=(radius,index)=>[radius*Math.cos(TAU*index/sides),0,radius*Math.sin(TAU*index/sides)];
+  for(let i=0;i<sides;i++){
+    const a=point(.50,i),b=point(.50,i+1),c=point(.472,i),d=point(.472,i+1);
+    for(const p of [a,b,c,c,b,d])vertexData(vertices,p,[0,1,0]);
+  }
+  return vertices;
 }
 function teaTowelVertices(){
   const columns=12,rows=8,vertices=[];
@@ -1687,18 +1696,40 @@ function dressPaintedKitchen(){
   box('735a41',.51,.80,21.23,.16,.19,.12,{material:10});
   place('sphere','e4b876',.51,.80,21.159,.094,.11,.027,{glow:.86});
 }
+function pantrySack(x,y,z,side,size){
+  const baseY=y+size*.30;
+  place('drum','b9a17b',x,baseY,z,.455*size,.57*size,.478*size,{material:11});
+  place('drum','a38a65',x,y+size*.585,z,.326*size,.125*size,.36*size,{material:11});
+  box('6d7050',x,y+size*.58,z,.35*size,.044,.348*size,{material:3});
+  box('d9c4a0',x-side*.216*size,y+size*.30,z,.021,.188*size,.242*size,{material:11});
+  for(const offset of [-.046,.041])
+    place('sphere','8f6648',x-side*.230*size,y+size*.305,z+offset*size,
+      .018,.064*size,.038*size,{pitch:offset*8});
+}
 function pantry() {
   for(const side of [-1,1]) {
     const x=side*6.75;
     for(const z of [4.0,11.3,19.0]){
       for(const dx of [-.87,.87]) for(const dz of [-2.12,2.12]) solid('685647',x+dx,1.79,z+dz,.13,3.56,.14,{material:2});
-      for(const y of [.78,1.66,2.55,3.47]) solid('997a5c',x,y,z,1.94,.13,4.51,{material:2,cover:y<1});
+      for(const y of [.78,1.66,2.55,3.47]){
+        solid('987655',x,y,z,1.94,.13,4.51,{material:2,cover:y<1});
+        const edge=x-side*.96;
+        box('795c43',edge,y-.061,z,.061,.065,4.46,{material:10});
+        box('be9567',edge-side*.014,y+.034,z,.054,.045,4.45,{material:10});
+        for(const end of [-1,1]){
+          box('674f3f',edge+side*.045,y-.13,z+end*2.12,.12,.19,.13,{material:5});
+          box('b3a17f',edge-side*.025,y-.102,z+end*2.12,.017,.045,.047,{material:5});
+        }
+      }
       for(let i=0;i<6;i++){
         const xx=x+Math.cos(i*2.27)*.45, zz=z-1.67+i*.66;
-        if(i%3===0) carton(xx,1.73,zz,'ad7f56',.82);
-        else jar(xx,1.73,zz,i%2?'99654f':'779389',1+i%2*.20);
-        if(i<5) tin(x+Math.sin(i*3.0)*.40,2.62,zz,i%2?'807f57':'a66552',.52,.57);
-        if(i%2===0) carton(xx,3.54,zz,'8b745f',.94);
+        if(i%3===0) pantrySack(xx,1.73,zz,side,i===0?.9:1.12);
+        else jar(xx,1.73,zz,i%2?'a2644e':'819786',.86+(i%3)*.16);
+        if(i<5){
+          const colors=['a36c46','6f8067','8b8352','a46f5d','788286'];
+          tin(x+Math.sin(i*3.0)*.40,2.62,zz,colors[i],.43+(i%3)*.045,.44+(i%2)*.16);
+        }
+        if(i%2===0) carton(xx,3.54,zz,i===2?'97775a':'766751',.82+(i%3)*.08);
       }
       if(z!==19.0) crate(x,z+.35,1.6,1.27,.48,'927852');
     }
@@ -1758,6 +1789,20 @@ function pantry() {
   narrowPass(2.64,18.57,1.50,1.38,'88694c');
   box('6d8478',1.09,.031,15.8,3.85,.052,2.25,{material:3});
   box('926d52',-3.1,.035,7.1,3.22,.058,1.9,{material:3});
+  for(const [x,z,w,d] of [[1.09,15.8,3.85,2.25],[-3.1,7.1,3.22,1.90]]){
+    for(const side of [-1,1]){
+      const end=z+side*(d*.5-.17);
+      box('b8a17e',x,.063,end,w-.12,.009,.037,{material:3});
+      for(let i=0;i<7;i++)
+        box('a88760',x+(i-3)*w*.133,.041,z+side*(d*.5+.031),.025,.010,.117,
+          {yaw:.13*Math.sin(i*2.1),material:3});
+    }
+  }
+  // Jars and paper sacks stay on the shelves, with low scraps confined to the wall edge.
+  for(const [x,z] of [[-7.66,6.8],[7.65,9.7],[-7.61,16.0]]){
+    for(let i=0;i<4;i++)place('sphere',i%2?'bf9a6d':'8e683f',
+      x+Math.sin(i*2.3)*.12,.035,z+i*.16,.063,.041,.095,{yaw:i*.97,material:2});
+  }
   makeWindow(-2.1,22.86,2.9,1.72,3.17);
   for(const z of [2.13,8.45,14.82,21.32]) box('514e43',0,4.49,z,16,.27,.23,{material:2});
   pipe(7.02,1.0,2.2,4.38);
@@ -1818,8 +1863,17 @@ function sinkRoom() {
   box('d6aa69',x,top+.008,8.62,1.03,.015,.27,{material:3,glow:.25});
 
   const near=9.10, far=13.50, waterY=1.39, basin=(near+far)/2;
-  solid('434e51',x,.68,basin,3.76,1.36,far-near);
-  world.water={x,z:basin,w:3.76,d:far-near,y:waterY};
+  solid('596e6d',x,.68,basin,3.76,1.36,far-near);
+  world.water={x,z:basin,w:3.76,d:far-near,y:waterY,drip:{x:x-.99,y:2.255,z:11.57}};
+  // The lip, ceramic apron and rounded basin corners carry the material through the whole sink.
+  for(const side of [-1,1]){
+    const apron=x+side*1.881;
+    box('889e98',apron,.92,basin,.040,.78,4.32,{material:11});
+    box('d0d4bf',apron,1.326,basin,.066,.089,4.38,{material:5});
+    box('6f8a83',apron,.551,basin,.048,.043,4.30,{material:11});
+  }
+  for(const z of [near+.041,far-.041])
+    box('9eb4a5',x,1.352,z,3.75,.055,.078,{material:5});
   box('216b78',x,waterY-.016,basin,3.76,.032,far-near,{glow:.30,material:8});
   for(const side of [-1,1]){
     box('7d9b9b',x+side*1.86,waterY+.016,basin,.048,.044,far-near,{material:5});
@@ -1839,11 +1893,31 @@ function sinkRoom() {
   box('3e5b59',-6.34,2.96,10.75,.79,.21,1.12,{material:5});
   box('c2e2d6',-5.96,2.855,10.75,.26,.033,.95,{glow:.88,material:5});
   const tap=x-1.66;
-  place('tube','87a6a7',tap,1.97,11.57,.22,1.11,.23,{glow:.17});
-  solid('819b9d',tap+.31,2.47,11.57,.78,.16,.17,{glow:.17});
-  box('769496',tap+.67,2.38,11.57,.17,.29,.17,{glow:.17});
-  box('4e6e73',-6.77,2.25,10.55,.23,1.13,8.15,{material:3});
-  for(let i=0;i<13;i++) box('82aaa9',-6.634,2.28,6.77+i*.615,.042,.69,.54,{material:3});
+  const metal={material:5};
+  place('tube','577d79',tap,1.446,11.57,.36,.105,.36,metal);
+  place('tube','9ab0a6',tap,1.91,11.57,.223,.94,.223,metal);
+  obstacle(tap+.31,2.47,11.57,.78,.16,.17);
+  place('sphere','9eb5ab',tap,2.386,11.57,.22,.22,.22,metal);
+  place('tube','8fa9a0',tap+.32,2.445,11.57,.178,.66,.178,{...metal,roll:Math.PI*.5});
+  place('sphere','9ab2a6',tap+.65,2.414,11.57,.187,.19,.187,metal);
+  place('tube','829f97',tap+.67,2.339,11.57,.182,.154,.182,metal);
+  place('tube','bec0a7',tap+.67,2.263,11.57,.170,.029,.170,metal);
+  place('tube','608782',tap,1.620,11.87,.21,.24,.21,metal);
+  box('93a699',tap,1.743,11.87,.39,.061,.075,{...metal,yaw:.18});
+  box('476c6b',-6.77,2.25,10.55,.23,1.13,8.15,{material:11});
+  for(let row=0;row<2;row++)for(let i=0;i<13;i++){
+    const color=['9bb9af','8eaca5','a1bbb0','92b4ad'][(i+2*row+(i%3))%4];
+    const z=6.76+i*.61;
+    box(color,-6.634,2.01+row*.47,z,.041,.433,.569,{material:11});
+    if((i+row*2)%4===0){
+      for(const offset of [-.078,.078])
+        place('sphere','668f83',-6.607,2.01+row*.47,z+offset,.012,.083,.043,
+          {pitch:offset>0?.57:-.57});
+    }
+  }
+  box('839b8b',-6.60,2.753,10.55,.088,.061,8.04,{material:5});
+  place('drum','88a48e',-4.15,1.70,14.14,.36,.106,.36,{material:11});
+  box('ad9965',-4.15,1.782,14.14,.240,.066,.184,{roll:-.13,material:3});
   jar(-4.02,top,6.19,'617e78',1.15);
   jar(-3.96,top,14.91,'8a643e',.86);
   crate(5.44,11.87,1.14,1.84,.53,'7d6854');
@@ -1925,6 +1999,12 @@ function laundryRoom() {
     place('tube',color,windowX,.47,z,size,.060,size,front);
   }
   place('sphere','85a6a7',windowX-.10,.58,3.369,.29,.052,.019,{roll:-.28,glow:.21});
+  for(const [dx,y,w] of [[-.14,.39,.16],[.012,.37,.22],[.13,.42,.14]])
+    place('sphere','697e78',windowX+dx,y,3.378,w,.083,.014,{roll:dx*1.7,material:11});
+  for(const dx of [-1.30,1.30]){
+    box('626c62',x+dx,.065,3.597,.17,.128,.13,{material:5});
+    box('b3b1a1',x+dx,.157,3.507,.125,.016,.021,{material:11});
+  }
   box('c3c8b0',windowX+.396,.47,3.445,.09,.19,.10,{material:5});
   box('697d76',x-1.00,.916,3.498,.53,.18,.037,{material:5});
   box('c7cbb4',x-1.00,.880,3.471,.36,.031,.018);
@@ -1980,6 +2060,11 @@ function dressLaundryRoom(){
   place('tube','5a6251',5.35,4.45,9.57,.064,.38,.064,{material:5});
   place('drum','4f6e62',5.35,4.15,9.57,.88,.25,.88,{material:5});
   place('tube','ffdaad',5.35,4.016,9.57,.70,.038,.70,{glow:.92});
+  // The heat shield and hood are fixed to the wall high above the burners.
+  box('566b64',6.43,3.91,10.08,.91,.30,2.48,{material:10});
+  box('829789',6.03,3.821,10.08,.15,.09,2.52,{material:5});
+  for(const z of [9.47,9.61,9.75,9.89,10.03,10.17,10.31,10.45,10.59,10.73])
+    box('4d5e57',6.00,3.884,z,.039,.030,.073,{material:5});
   // A wall-mounted valve and hot-water lines make the far wall readable at floor level.
   for(const z of [13.20,13.54])pipe(6.70,z,2.01,4.02,'937451');
   const valve={roll:Math.PI*.5,material:5};
@@ -2110,7 +2195,10 @@ function buildStoveCourse(){
   box('596c61',6.00,stoveTop-.26,9.87,.13,.35,3.82,{material:5});
   box('364c46',6.00,stoveTop-.62,9.87,.16,.43,3.75,{material:5});
   for(const z of [8.26,9.88,11.47])box('596958',6.41,stoveTop-.59,z,.95,.12,.15,{material:5});
-  box('979f96',lane,stoveTop-.19,7.94,2.64,.21,.08);
+  box('9ba297',lane,stoveTop-.19,7.94,2.64,.21,.08,{material:5});
+  box('596c62',lane,stoveTop-.60,7.94,2.15,.51,.065,{material:10});
+  box('3d514d',lane,stoveTop-.60,7.9,1.34,.348,.019,{material:5});
+  box('b2ae92',lane,stoveTop-.385,7.863,1.40,.062,.10,{material:5});
   for(const x of [4.03,4.40,5.30,5.67]){
     place('tube','495653',x,stoveTop-.19,7.87,.18,.055,.18,{pitch:Math.PI*.5});
     box('b8b79f',x,stoveTop-.155,7.834,.028,.067,.012);
@@ -2129,11 +2217,18 @@ function buildStoveCourse(){
   for(const [x,z,y] of [[2.42,13.65,2.89],[2.42,15.04,3.10],[3.80,15.29,3.32],[4.04,16.66,3.52]]){
     solid('bb976b',x,y-.07,z,.92,.14,.87,wood);
     landingGrip(x,y,z,.92,.87);
-    box('716557',x,y-.23,z,.12,.34,.14);
+    box('716557',x,y-.17,z,.15,.21,.17,{material:2});
+    for(const side of [-1,1]){
+      box('8e795e',x+side*.38,y-.055,z,.038,.078,.80,{material:5});
+      for(const dz of [-.27,.19])
+        box('bd9f77',x+side*.401,y-.046,z+dz,.016,.034,.043,{material:5});
+    }
     for(const dx of [-.35,.35]){
       const cable=4.67-y;
-      box('625c4d',x+dx,y+cable*.5,z+.34,.018,cable,.018,{material:5});
-      place('tube','a99a76',x+dx,y+.026,z+.34,.072,.045,.072,{material:5});
+      box('625c4d',x+dx,y+cable*.5,z+.34,.024,cable,.024,{material:5});
+      box('807e68',x+dx,4.643,z+.34,.155,.071,.158,{material:5});
+      box('9c896a',x+dx,y+.070,z+.34,.052,.082,.052,{material:5});
+      place('tube','a99a76',x+dx,y+.025,z+.34,.086,.047,.086,{material:5});
     }
   }
   const lx=5.46,lz=16.68,ly=3.70;
@@ -2282,7 +2377,12 @@ function drawStoveCourse(t){
   onDoor('box','785740',0,1.22,.71,.11,1.12,1.42,{material:2});
   for(const along of [.12,1.28])onDoor('box','977253',.06,1.22,along,.03,1.01,.08,{material:2});
   for(const y of [.76,1.67])onDoor('box','977253',.06,y,.71,.03,.065,1.28,{material:2});
+  onDoor('box','a47e58',-.062,1.22,.71,.026,.92,1.15,{material:10});
   onDoor('box','c8a46d',.076,.94,1.14,.065,.055,.21,{glow:.20});
+  for(const y of [.89,1.54]){
+    onDoor('box','8b7955',-.066,y,.179,.032,.126,.192,{material:5});
+    onDoor('box','bfaa75',-.088,y,.213,.019,.039,.034,{material:5});
+  }
   if(c.doorAngle>.025){
     piece('box','edc795',3.645,1.20,4.83,.018,.93,.045,{glow:.78});
   }
@@ -2338,7 +2438,7 @@ function initSoftware() {
   if(!context) throw Error('Canvas unavailable');
   surface.hidden=false;
   software={
-    surface,context,geometry:{teaTowel:teaTowelVertices(),flame:flameVertices(8,5),catBody:catSurface(10,12,false),catHead:catSurface(12,12,true),catTail:tailVertices(),mouseTail:tailVertices(true),catEar:catEarVertices(8,5),cheese:cheeseVertices(),box:boxVertices(),sphere:roundVertices(8,5),tube:tubeVertices(9,1),cone:tubeVertices(8,0),drum:tubeVertices(8,.79)},
+    surface,context,geometry:{waterRing:waterRingVertices(),teaTowel:teaTowelVertices(),flame:flameVertices(8,5),catBody:catSurface(10,12,false),catHead:catSurface(12,12,true),catTail:tailVertices(),mouseTail:tailVertices(true),catEar:catEarVertices(8,5),cheese:cheeseVertices(),box:boxVertices(),sphere:roundVertices(8,5),tube:tubeVertices(9,1),cone:tubeVertices(8,0),drum:tubeVertices(8,.79)},
     objects:new WeakMap(),width:0,height:0,frame:null,pixels:null,depth:null
   };
 }
@@ -2614,7 +2714,7 @@ function environment(level) {
   const art=roomArt[level.scene];
   box(art.floor,0,-.08,depth/2,level.width+.3,.16,depth+.3,{material:1});
   box(art.ceiling,0,4.75,depth/2,level.width,.17,depth);
-  const plaster=art.painted?{material:11}:undefined;
+  const plaster={material:11};
   for(const side of [-1,1]) {
     box(art.wall,side*(half+.09),2.3,depth/2,.18,4.6,depth,plaster);
     box('ac9174',side*(half-.05),.19,depth/2,.12,.38,depth,{material:2});
@@ -2624,7 +2724,7 @@ function environment(level) {
       box('66746e',side*(half-.032),2.01,z,.036,.042,1.2);
     }
   }
-  box(art.wall,0,2.3,-.09,level.width,4.6,.18);
+  box(art.wall,0,2.3,-.09,level.width,4.6,.18,plaster);
   box(art.rear,0,2.62,depth+.07,level.width,4.06,.14,plaster);
   for(const [start,end] of [[-half,hx-.34],[hx+.34,half]]) {
     box(art.rear,(start+end)/2,.29,depth+.07,end-start,.60,.14);
@@ -2875,6 +2975,23 @@ function drawFood(food) {
 function drawWater(filmTime) {
   const water=world.water;
   if(!water) return;
+  const {drip}=water;
+  if(drip){
+    const age=(filmTime+.43)%1.58;
+    const duration=.46;
+    if(age<duration){
+      const drop=age/duration;
+      const y=mix(drip.y,water.y+.016,drop*drop);
+      draw(element('sphere','779ea0',drip.x,y,drip.z,.045,.055+drop*.062,.044,{glow:.32}));
+    } else if(age<1.19){
+      const ripple=(age-duration)/.73;
+      const size=.12+.62*ripple;
+      const ring=element('waterRing','72a6a3',drip.x,water.y+.010,drip.z,size,.012,size,{glow:.25});
+      const [r,g,b]=ring.color;
+      ring.color=[mix(r,.165,ripple),mix(g,.408,ripple),mix(b,.45,ripple)];
+      draw(ring);
+    }
+  }
   for(let i=0;i<13;i++){
     const phase=(i/13+filmTime*.085)%1;
     const z=water.z+(phase-.5)*(water.d-.15);
