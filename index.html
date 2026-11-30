@@ -1108,7 +1108,7 @@ function initGL() {
         light=vec3(.49,.48,.52)+bounced*vec3(.20,.25,.37)+pool*vec3(1.30,.81,.38);
         // A spill on the floor and nearby furniture keeps the warm pool soft and localized.
         vec2 floorOffset=(p.xz-uLamp.xz)*vec2(.36,.31);
-        light+=vec3(.26,.147,.068)*exp(-dot(floorOffset,floorOffset))*(.28+.72*max(normal.y,0.0));
+        light+=vec3(.26,.147,.068)*exp(-dot(floorOffset,floorOffset))*.30;
         vec2 denOffset=(p.xz-vec2(.05,21.34))*vec2(1.6,1.0);
         light+=vec3(.42,.22,.075)*exp(-dot(denOffset,denOffset))*(1.0-smoothstep(.2,.8,p.y));
       }
@@ -1134,7 +1134,8 @@ function initGL() {
         float across=fract((p.x+10.0)/.73);
         float seam=smoothstep(.006,.03,min(edge,min(across,1.0-across)));
         float pigment=.92+.13*hash(vec3(row,floor(along),.2));
-        texture*=mix(.83,pigment,seam)*(.93+.14*noise(p*vec3(3.6,1.0,1.6)));
+        float brushed=noise(vec3(p.x*5.2,p.y,p.z*1.17+noise(p*.94)));
+        texture*=mix(.825,pigment,seam)*(.91+.17*brushed);
       } else if (uMaterial>0.5 && uMaterial<1.5) {
         vec2 tile=p.xz/1.28+vec2(0.5);
         vec2 edge=min(fract(tile),1.0-fract(tile));
@@ -1150,7 +1151,12 @@ function initGL() {
       }
       if (normal.y>0.6 && p.y<0.12) {
         vec2 uv=p.xz/vec2(uRoom.x*2.0,uRoom.y)+vec2(.5,0.);
-        texture*=texture2D(uShade,uv).r;
+        vec3 floorLight=texture2D(uShade,uv).rgb;
+        texture*=floorLight.r;
+        if(uPaintedKitchen>.5){
+          light+=vec3(.44,.25,.098)*floorLight.g;
+          light+=vec3(.081,.215,.49)*floorLight.b;
+        }
         vec2 border=vec2(uRoom.x-abs(p.x),min(p.z,uRoom.y-p.z));
         texture*=mix(0.48,1.0,smoothstep(0.0,1.2,min(border.x,border.y)));
         if(uCat.z>0.0){float s=length((p.xz-uCat.xy)*vec2(1.15,0.8)); texture*=mix(0.47,1.0,smoothstep(0.1,1.05,s));}
@@ -1167,6 +1173,12 @@ function initGL() {
             smoothstep(.56,.75,noise(p*vec3(8.0,5.1,7.4)))*.50;
           color=mix(color,vec3(.60,.426,.265),wear);
         }
+      }
+      if(uPaintedKitchen>.5&&uMaterial>11.5&&uMaterial<12.5){
+        float lowerBand=smoothstep(-.313,-.294,vLocal.y)*(1.0-smoothstep(-.217,-.194,vLocal.y));
+        float hem=smoothstep(-.43,-.40,vLocal.y)*(1.0-smoothstep(-.389,-.365,vLocal.y));
+        color=mix(color,vec3(.58,.30,.225),.85*lowerBand+.47*hem);
+        texture*=.89+.15*noise(p*vec3(6.8,5.4,3.1));
       }
       vec3 base=mix(light*color*texture,color,uEmissive);
       if(uMaterial>.5 && uMaterial<1.5&&uPaintedKitchen<.5){
@@ -1233,10 +1245,34 @@ function initGL() {
   gl.enable(gl.DEPTH_TEST);
   gl.enableVertexAttribArray(shader.position);
   gl.enableVertexAttribArray(shader.normal);
-  meshes={flame:upload(flameVertices(12,8)),catBody:upload(catSurface(18,20,false)),catHead:upload(catSurface(20,18,true)),catTail:upload(tailVertices()),mouseTail:upload(tailVertices(true)),catEar:upload(catEarVertices(10,7)),cheese:upload(cheeseVertices()),box:upload(boxVertices()), sphere:upload(roundVertices(12,7)), tube:upload(tubeVertices(14,1)), cone:upload(tubeVertices(12,0)), drum:upload(tubeVertices(12,.79))};
+  meshes={teaTowel:upload(teaTowelVertices()),flame:upload(flameVertices(12,8)),catBody:upload(catSurface(18,20,false)),catHead:upload(catSurface(20,18,true)),catTail:upload(tailVertices()),mouseTail:upload(tailVertices(true)),catEar:upload(catEarVertices(10,7)),cheese:upload(cheeseVertices()),box:upload(boxVertices()), sphere:upload(roundVertices(12,7)), tube:upload(tubeVertices(14,1)), cone:upload(tubeVertices(12,0)), drum:upload(tubeVertices(12,.79))};
 }
 function vertexData(target,position,normal) {
   target.push(...position,...normal);
+}
+function teaTowelVertices(){
+  const columns=12,rows=8,vertices=[];
+  const sample=(u,v)=>[
+    u-.5+.028*Math.sin(v*3.3),
+    .5-v+.035*v*Math.cos(u*TAU),
+    Math.sin((u*2.45+.06*v)*TAU)*(.16+.33*v)+.18*v*v
+  ];
+  const grid=Array.from({length:rows+1},(_,j)=>Array.from({length:columns+1},(_,i)=>{
+    const u=i/columns,v=j/rows;
+    const left=sample(u-.001,v),right=sample(u+.001,v);
+    const above=sample(u,v-.001),below=sample(u,v+.001);
+    const [ax,ay,az]=right.map((value,k)=>value-left[k]);
+    const [bx,by,bz]=below.map((value,k)=>value-above[k]);
+    const normal=[ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx];
+    const length=Math.hypot(...normal)||1;
+    return [sample(u,v),normal.map(value=>value/length)];
+  }));
+  for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
+    const top=grid[j],bottom=grid[j+1];
+    for(const point of [top[i],top[i+1],bottom[i],bottom[i],top[i+1],bottom[i+1]])
+      vertexData(vertices,...point);
+  }
+  return vertices;
 }
 function flameVertices(sides,rings){
   const mesh=roundVertices(sides,rings);
@@ -1612,29 +1648,41 @@ function kitchenPendant(x,y,z,size){
 }
 function dressPaintedKitchen(){
   makeWindow(-3.55,21.87,3.68,2.43,2.96);
-  const rear=21.64;
-  for(const [dx,dy,w] of [[-.99,-.81,.62],[-.51,-.65,.39],[.48,-.78,.60],[1.19,-.64,.53]]){
-    place('sphere','314455',-3.55+dx,2.96+dy,rear,w,.24,.029,{roll:dx*.32,glow:.38});
+  const rear=21.636;
+  for(const [dx,dy,w,h,tilt] of [[-1.53,-.50,.53,.39,.33],[-1.22,-.70,.64,.41,-.25],[-.82,-.79,.61,.38,.22],
+          [-.43,-.90,.54,.32,-.32],[.43,-.93,.67,.35,.31],[.97,-.76,.73,.49,-.30],[1.42,-.59,.58,.62,.19]]){
+    place('sphere','273b51',-3.55+dx,2.96+dy,rear,w,h,.027,{roll:tilt,glow:.63});
+  }
+  for(const [i,size] of [[0,.40],[1,.52],[2,.65]]){
+    place('sphere',['81929c','536f87','385674'][i],-2.556,3.616,21.710+i*.0007,
+      size,size,.010,{glow:.93});
   }
   kitchenPendant(-3.40,3.66,15.70,1.48);
   // Folded cloth on the island stops well above the crawl gap.
   box('d4bc8d',1.55,2.655,9.47,.52,.018,.37,{material:11});
-  for(let i=0;i<4;i++){
-    const length=.69+.04*Math.sin(i*2.2), z=9.17+.024*Math.cos(i*1.7);
-    const x=1.36+i*.126;
-    box(i%2?'c6a87f':'d3b991',x,2.618-length*.5,z,.132,length,.046,{roll:(i-1.5)*.044,material:11});
-    box('a76149',x,2.08+i*.011,z-.027,.135,.068,.012,{roll:(i-1.5)*.044,material:11});
+  place('teaTowel','d4bb8e',1.55,2.252,9.152,.53,.782,.150,{material:12,roll:-.035});
+  // A painted ceramic canister sits on the rear shelf.
+  place('drum','b98163',3.81,2.81,21.52,.38,.38,.34,{material:11});
+  place('tube','cba785',3.81,3.008,21.52,.365,.044,.319,{material:11});
+  for(const dx of [-.088,0,.088]){
+    place('sphere',dx?'b9ae7a':'e1bc82',3.81+dx,2.80+(dx?.015:.062),21.348,.071,.107,.028,
+      {roll:dx*6,material:11});
   }
   // A potted vine sits above the far window ledge.
   const plantX=-4.94, plantZ=21.47;
   place('drum','a86b4b',plantX,1.74,plantZ,.34,.31,.34,{material:11});
   place('tube','644d37',plantX,1.90,plantZ,.285,.023,.285);
   for(let i=0;i<9;i++){
-    const along=i*.095;
-    const x=plantX+.19+along*.42+Math.sin(i*1.6)*.085;
-    const y=1.84-along;
-    place('sphere',i%2?'667a54':'526347',x,y,plantZ-.15,.29,.15,.055,
-      {roll:i%2?.69:-.65,material:11});
+    const along=i*.092;
+    const x=plantX+.18+along*.35+Math.sin(i*1.23)*.059;
+    const y=1.86-along;
+    box('526047',x,y+.055,plantZ-.118,.029,.141,.020,{roll:-.31,material:11});
+    for(const side of [-1,1]){
+      if((i+side+1)%4===0) continue;
+      const spread=.072+(i%3)*.019;
+      place('sphere',(i+side)%2?'74845a':'59694a',x+side*spread,y+side*.025,plantZ-.15,
+        .228-i*.006,.107,.052,{roll:side*.60,material:11});
+    }
   }
   box('735a41',.51,.80,21.23,.16,.19,.12,{material:10});
   place('sphere','e4b876',.51,.80,21.159,.094,.11,.027,{glow:.86});
@@ -2290,7 +2338,7 @@ function initSoftware() {
   if(!context) throw Error('Canvas unavailable');
   surface.hidden=false;
   software={
-    surface,context,geometry:{flame:flameVertices(8,5),catBody:catSurface(10,12,false),catHead:catSurface(12,12,true),catTail:tailVertices(),mouseTail:tailVertices(true),catEar:catEarVertices(8,5),cheese:cheeseVertices(),box:boxVertices(),sphere:roundVertices(8,5),tube:tubeVertices(9,1),cone:tubeVertices(8,0),drum:tubeVertices(8,.79)},
+    surface,context,geometry:{teaTowel:teaTowelVertices(),flame:flameVertices(8,5),catBody:catSurface(10,12,false),catHead:catSurface(12,12,true),catTail:tailVertices(),mouseTail:tailVertices(true),catEar:catEarVertices(8,5),cheese:cheeseVertices(),box:boxVertices(),sphere:roundVertices(8,5),tube:tubeVertices(9,1),cone:tubeVertices(8,0),drum:tubeVertices(8,.79)},
     objects:new WeakMap(),width:0,height:0,frame:null,pixels:null,depth:null
   };
 }
@@ -2453,6 +2501,7 @@ function softwareTriangle(a,b,c,fill,texture,base) {
   const [r,g,blue]=base,[fr,fg,fb]=fog,[lx,ly,lz]=level.light;
   const room=level.width/2;
   const plankFloor=software.art?.painted&&texture===1;
+  const kitchenLight=plankFloor?world.kitchenFloorLight:null;
   for(let y=minY;y<=maxY;y++){
     let u=ux*(minX+.5-c.x)+uy*(y+.5-c.y), v=vx*(minX+.5-c.x)+vy*(y+.5-c.y);
     let index=y*width+minX;
@@ -2472,10 +2521,16 @@ function softwareTriangle(a,b,c,fill,texture,base) {
       const hash=((Math.imul(ix,124683)^Math.imul(iz,453311))>>>2)%41;
       let value=texture===1?.66+clamp((edge-.006)*28,0,1)*(.29+hash*.002):.96+.04*Math.sin(wx*2.1+wz*.83);
       if(plankFloor) value=.83+clamp((edge-.006)*38,0,1)*(.09+hash*.003);
+      let warm=0,moon=0;
       if(texture===1){
         const ix=clamp(Math.floor((wx+room)*shadeSize/level.width),0,shadeSize-1);
         const iz=clamp(Math.floor(wz*shadeSize/world.level.depth),0,shadeSize-1);
-        value*=world.floorShade[iz*shadeSize+ix]/255;
+        const sample=iz*shadeSize+ix;
+        value*=world.floorShade[sample]/255;
+        if(kitchenLight){
+          warm=kitchenLight[sample*4+1]/255;
+          moon=kitchenLight[sample*4+2]/255;
+        }
       }
       const sx=wx-actor.x,sz=wz-actor.z;
       value*=.53+.47*clamp(sx*sx*1.22+sz*sz*.8,0,1);
@@ -2486,9 +2541,9 @@ function softwareTriangle(a,b,c,fill,texture,base) {
       const fromDen=wz-level.home[1];
       const pool=denGlow&&Math.abs(fromDen)<4?denGlow*Math.exp(-(((wx-level.home[0])/(.39+Math.max(0,-fromDen)*.48))**2+((fromDen+.36)/1.35)**2)):0;
       pixels[index]=color32(
-        Math.min(255,Math.round(mix(value*r*(.63+lamp*1.35+pool*1.43),fr,haze)*255)),
-        Math.min(255,Math.round(mix(value*g*(.76+lamp*.88+pool*.77),fg,haze)*255)),
-        Math.min(255,Math.round(mix(value*blue*(.85+lamp*.48+pool*.26),fb,haze)*255)));
+        Math.min(255,Math.round(mix(value*r*(.63+lamp*1.35+pool*1.43+warm*.33+moon*.08),fr,haze)*255)),
+        Math.min(255,Math.round(mix(value*g*(.76+lamp*.88+pool*.77+warm*.19+moon*.215),fg,haze)*255)),
+        Math.min(255,Math.round(mix(value*blue*(.85+lamp*.48+pool*.26+warm*.085+moon*.49),fb,haze)*255)));
     }
   }
 }
@@ -2515,14 +2570,44 @@ function bakeFloorShade(){
     }
   }
   world.floorShade=data;
+  const kitchenLight=roomArt[world.level.scene].painted?bakeKitchenFloorLight(data):null;
+  world.kitchenFloorLight=kitchenLight;
   if(gl&&!software){
     floorShadeTexture??=gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D,floorShadeTexture);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,shadeSize,shadeSize,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,data);
+    const format=kitchenLight?gl.RGBA:gl.LUMINANCE;
+    gl.texImage2D(gl.TEXTURE_2D,0,format,shadeSize,shadeSize,0,format,gl.UNSIGNED_BYTE,kitchenLight??data);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
   }
+}
+function bakeKitchenFloorLight(shade){
+  const {width,depth,light}=world.level;
+  const [lx,ly,lz]=light;
+  const baked=new Uint8Array(shade.length*4);
+  const warm=new Float32Array(shade.length);
+  const lamp=point(lx,lz), floor=point(0,0);
+  for(let z=0,i=0;z<shadeSize;z++)for(let x=0;x<shadeSize;x++,i++){
+    const wx=(x+.5)*width/shadeSize-width/2;
+    const wz=(z+.5)*depth/shadeSize;
+    const energy=1/(1+((wx-lx)*.40)**2+((wz-lz)*.35)**2)**2;
+    floor.x=wx;floor.z=wz;
+    if(energy>.076) warm[i]=energy*(clearSight(lamp,floor,ly,.035)?1:.24);
+    const reach=21.87-wz;
+    const across=(wx+3.55-reach*.31)/(1.1+Math.max(0,reach)*.15);
+    const length=clamp(reach/.9,0,1)*clamp(1-reach/7.2,0,1);
+    baked[i*4]=shade[i];
+    baked[i*4+2]=Math.round(255*length*Math.exp(-across*across));
+    baked[i*4+3]=255;
+  }
+  // Feather the projected furniture shadows across adjacent texels.
+  for(let z=0,i=0;z<shadeSize;z++)for(let x=0;x<shadeSize;x++,i++){
+    const horizontal=warm[z*shadeSize+Math.max(0,x-1)]+warm[z*shadeSize+Math.min(x+1,shadeSize-1)];
+    const vertical=warm[Math.max(0,z-1)*shadeSize+x]+warm[Math.min(z+1,shadeSize-1)*shadeSize+x];
+    baked[i*4+1]=Math.round(255*(warm[i]*.48+(horizontal+vertical)*.13));
+  }
+  return baked;
 }
 function environment(level) {
   const half=level.width/2, depth=level.depth, [hx,hz]=level.home;
