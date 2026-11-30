@@ -1149,7 +1149,7 @@ function initGL() {
       } else if (uMaterial>=2.5 && uMaterial<3.5) {
         texture*=.91+.14*noise(p*3.0);
       }
-      if (normal.y>0.6 && p.y<0.12) {
+      if (normal.y>0.6 && p.y<0.12 && uMaterial<13.5) {
         vec2 uv=p.xz/vec2(uRoom.x*2.0,uRoom.y)+vec2(.5,0.);
         vec3 floorLight=texture2D(uShade,uv).rgb;
         texture*=floorLight.r;
@@ -1179,6 +1179,21 @@ function initGL() {
         float hem=smoothstep(-.43,-.40,vLocal.y)*(1.0-smoothstep(-.389,-.365,vLocal.y));
         color=mix(color,vec3(.58,.30,.225),.85*lowerBand+.47*hem);
         texture*=.89+.15*noise(p*vec3(6.8,5.4,3.1));
+      }
+      if(uMaterial>6.5&&uMaterial<7.5){
+        float front=smoothstep(.21,.39,vLocal.z);
+        float chest=front*(1.0-smoothstep(.13,.35,abs(vLocal.x)))*
+          (1.0-smoothstep(.070,.24,vLocal.y));
+        color=mix(color,vec3(.86,.73,.59),chest*.84);
+      }
+      if(uMaterial>12.5&&uMaterial<13.5){
+        float mouth=smoothstep(.24,.43,vLocal.z)*
+          (1.0-smoothstep(-.23,.01,vLocal.y))*(1.0-smoothstep(.11,.28,abs(vLocal.x)));
+        color=mix(color,vec3(.88,.75,.63),mouth*.81);
+      }
+      if(uMaterial>13.5&&uMaterial<14.5){
+        float sock=1.0-smoothstep(.088,.23,vLocal.y+.017*noise(vLocal*11.0));
+        color=mix(color,vec3(.87,.76,.65),sock*.94);
       }
       vec3 base=mix(light*color*texture,color,uEmissive);
       if(uMaterial>.5 && uMaterial<1.5&&uPaintedKitchen<.5){
@@ -1245,7 +1260,8 @@ function initGL() {
   gl.enable(gl.DEPTH_TEST);
   gl.enableVertexAttribArray(shader.position);
   gl.enableVertexAttribArray(shader.normal);
-  meshes={waterRing:upload(waterRingVertices()),teaTowel:upload(teaTowelVertices()),flame:upload(flameVertices(12,8)),catBody:upload(catSurface(18,20,false)),catHead:upload(catSurface(20,18,true)),catTail:upload(tailVertices()),mouseTail:upload(tailVertices(true)),catEar:upload(catEarVertices(10,7)),cheese:upload(cheeseVertices()),box:upload(boxVertices()), sphere:upload(roundVertices(12,7)), tube:upload(tubeVertices(14,1)), cone:upload(tubeVertices(12,0)), drum:upload(tubeVertices(12,.79))};
+  catLegMesh={buffer:gl.createBuffer()};
+  meshes={waterRing:upload(waterRingVertices()),teaTowel:upload(teaTowelVertices()),flame:upload(flameVertices(12,8)),catBody:upload(catSurface(18,20,false)),catHead:upload(catSurface(20,18,true)),catTail:upload(tailVertices()),mouseTail:upload(tailVertices(true)),catEar:upload(catEarVertices(10,7)),catPaw:upload(catPawVertices(20,12)),cheese:upload(cheeseVertices()),box:upload(boxVertices()), sphere:upload(roundVertices(12,7)), tube:upload(tubeVertices(14,1)), cone:upload(tubeVertices(12,0)), drum:upload(tubeVertices(12,.79))};
 }
 function vertexData(target,position,normal) {
   target.push(...position,...normal);
@@ -1302,14 +1318,16 @@ function catSurface(sides,rings,head){
     const high=Math.sin(angle);
     if(head){
       const jaw=1-.22*Math.max(0,-high);
-      const cheek=1+.08*Math.exp(-((along-.30)**2)*7);
-      return [Math.cos(angle)*radius*.50*jaw*cheek,high*radius*.50-.12*along,along*.50];
+      const cheek=1+.078*Math.exp(-((along-.24)**2)*7);
+      const noseBridge=.12*Math.max(0,along)**3;
+      return [Math.cos(angle)*radius*.50*jaw*cheek,high*radius*.50-.14*along,
+        along*.50+noseBridge*radius*(1-high)*.55];
     }
     const shoulder=Math.exp(-((along-.53)**2)*13);
     const hips=Math.exp(-((along+.57)**2)*14);
-    const width=.425+.10*shoulder+.116*hips;
-    const height=.420+.101*shoulder+.055*hips;
-    const neck=.13*Math.pow(Math.max(along,0),3);
+    const width=.403+.107*shoulder+.128*hips;
+    const height=.395+.115*shoulder+.055*hips;
+    const neck=.16*Math.pow(Math.max(along,0),3);
     return [Math.cos(angle)*radius*width,high*radius*height+.106*shoulder+.036*hips+neck,along*.50];
   };
   const grid=Array.from({length:rings+1},(_,j)=>Array.from({length:sides},(_,i)=>{
@@ -1340,15 +1358,29 @@ function catEarVertices(sides,rings){
   }
   return vertices;
 }
+function catPawVertices(sides,rings){
+  const vertices=roundVertices(sides,rings);
+  for(let i=0;i<vertices.length;i+=6){
+    const x=vertices[i], z=vertices[i+2];
+    const front=clamp((z-.15)/.35,0,1);
+    const toeGap=Math.exp(-(((Math.abs(x)-.145)*27)**2));
+    vertices[i]=x*(1+.16*front);
+    vertices[i+2]=z-.081*front*toeGap;
+    vertices[i+1]*=.91+.08*(1-front);
+  }
+  return vertices;
+}
 function tailVertices(mouse=false){
-  const rings=mouse?12:15,sides=mouse?8:10,vertices=[];
+  const rings=mouse?12:20,sides=mouse?8:10,vertices=[];
   const ring=(i,j)=>{
     const t=i/rings,a=j/sides*TAU;
-    const rise=mouse?.063*t+.084*t*t:.22*t+.48*t*t;
-    const reach=mouse?.45:.91;
-    const normalSlope=(mouse?.063+.168*t:.22+.96*t)/reach;
+    const rise=mouse?.063*t+.084*t*t:.07*t+.39*t*t+.13*Math.sin(t*Math.PI*.82)**4;
+    const reach=mouse?.45:.99;
+    const curve=t*Math.PI*.82;
+    const riseSlope=.07+.78*t+.52*Math.sin(curve)**3*Math.cos(curve)*Math.PI*.82;
+    const normalSlope=(mouse?.063+.168*t:riseSlope)/reach;
     const length=Math.hypot(1,normalSlope);
-    const radius=i===rings?.002:mouse?mix(.024,.008,t):mix(.115,.057,t);
+    const radius=i===rings?.002:mouse?mix(.024,.008,t):mix(.107,.039,t)*Math.min(1,(1-t)*11);
     const v=Math.sin(a),normal=[Math.cos(a),v/length,v*normalSlope/length];
     return {
       position:[(mouse?.17:.085)*t*t+radius*normal[0],rise+radius*normal[1],-reach*t+radius*normal[2]],
@@ -2514,7 +2546,7 @@ function initSoftware() {
   if(!context) throw Error('Canvas unavailable');
   surface.hidden=false;
   software={
-    surface,context,geometry:{waterRing:waterRingVertices(),teaTowel:teaTowelVertices(),flame:flameVertices(8,5),catBody:catSurface(10,12,false),catHead:catSurface(12,12,true),catTail:tailVertices(),mouseTail:tailVertices(true),catEar:catEarVertices(8,5),cheese:cheeseVertices(),box:boxVertices(),sphere:roundVertices(8,5),tube:tubeVertices(9,1),cone:tubeVertices(8,0),drum:tubeVertices(8,.79)},
+    surface,context,geometry:{waterRing:waterRingVertices(),teaTowel:teaTowelVertices(),flame:flameVertices(8,5),catBody:catSurface(10,12,false),catHead:catSurface(12,12,true),catTail:tailVertices(),mouseTail:tailVertices(true),catEar:catEarVertices(8,5),catPaw:catPawVertices(12,7),cheese:cheeseVertices(),box:boxVertices(),sphere:roundVertices(8,5),tube:tubeVertices(9,1),cone:tubeVertices(8,0),drum:tubeVertices(8,.79)},
     objects:new WeakMap(),width:0,height:0,frame:null,pixels:null,depth:null
   };
 }
@@ -2534,7 +2566,7 @@ function color32(r,g,b) {
 function softwareGeometry(item) {
   const cached=software.objects.get(item);
   if(cached) return cached;
-  const tris=[], data=software.geometry[item.type], m=item.matrix, [w,h,d]=item.scale;
+  const tris=[], data=item.vertices??software.geometry[item.type], m=item.matrix, [w,h,d]=item.scale;
   for(let i=0;i<data.length;i+=18) {
     const vertices=[];
     const n=[0,0,0];
@@ -2886,23 +2918,22 @@ function setupCat() {
   catShapes=[];
   catAnimation.pace=0;
   catAnimation.crouch=0;
-  const fur='bb8159',cream='d9b895',brown='805437';
-  catPart('catBody',fur,0,.755,-.039,.761,.748,1.718,{material:7});
-  catPart('sphere',cream,0,.766,.638,.330,.397,.271);
-  catPart('catHead','bf865d',0,1.075,.814,.605,.495,.634,{head:true,material:7});
-  catPart('sphere','d3ae89',0,.950,1.019,.366,.157,.257,{head:true});
-  catPart('sphere','dfc19f',0,.929,1.092,.253,.111,.161,{head:true});
+  const fur='be855a',brown='956348';
+  catPart('catBody',fur,0,.763,-.044,.752,.765,1.735,{material:7});
+  catPart('catHead','c18a60',0,1.069,.812,.557,.460,.634,{head:true,material:13});
+  catPart('sphere','d7b692',0,.949,1.070,.278,.123,.185,{head:true});
+  catPart('sphere','dabc9b',0,.916,1.080,.184,.091,.162,{head:true});
   for(const side of [-1,1]){
     const roll=-side*.29;
-    catPart('catEar',brown,side*.216,1.368,.74,.287,.368,.232,{head:true,roll,ear:side});
-    catPart('catEar','c29689',side*.223,1.379,.842,.163,.245,.035,{head:true,roll,ear:side});
-    const eye={head:true,yaw:side*.32,roll:-side*.075,blink:true};
-    catPart('sphere','745443',side*.158,1.090,1.072,.148,.101,.045,eye);
-    catPart('sphere','b69462',side*.155,1.089,1.089,.121,.084,.029,{...eye,glow:.13});
-    catPart('sphere','30241e',side*.153,1.088,1.102,.073,.065,.015,eye);
-    catPart('sphere','ecdbbd',side*.153-.016,1.103,1.110,.020,.017,.009,{...eye,glow:.37});
+    catPart('catEar',brown,side*.204,1.339,.735,.246,.353,.207,{head:true,roll,ear:side});
+    catPart('catEar','be9281',side*.211,1.351,.824,.145,.239,.033,{head:true,roll,ear:side});
+    const eye={head:true,yaw:side*.41,roll:-side*.064,blink:true};
+    catPart('sphere','8c6247',side*.153,1.087,1.072,.131,.084,.043,eye);
+    catPart('sphere','c2a06b',side*.150,1.085,1.088,.105,.067,.024,{...eye,glow:.10});
+    catPart('sphere','382922',side*.149,1.085,1.100,.057,.054,.013,eye);
+    catPart('sphere','eadcc3',side*.149-.012,1.099,1.108,.015,.013,.009,{...eye,glow:.32});
   }
-  catPart('sphere','98685e',0,.978,1.158,.105,.052,.057,{head:true});
+  catPart('sphere','9b6b5f',0,.970,1.158,.092,.047,.053,{head:true});
 }
 function setView(x,y,z,yaw,pitch) {
   const sin=Math.sin(yaw), cos=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
@@ -2919,24 +2950,66 @@ function setView(x,y,z,yaw,pitch) {
   ]);
   view={position,right,up,forward,matrix,sx,sy};
 }
-let activeMesh;
+let activeMesh,catLegMesh;
 function draw(item) {
   if(software){softwareDraw(item);return;}
-  const mesh=meshes[item.type];
+  const mesh=item.vertices?catLegMesh:meshes[item.type];
   if(mesh!==activeMesh) {
     gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
     gl.vertexAttribPointer(shader.position,3,gl.FLOAT,false,24,0);
     gl.vertexAttribPointer(shader.normal,3,gl.FLOAT,false,24,12);
     activeMesh=mesh;
   }
+  if(item.vertices)gl.bufferData(gl.ARRAY_BUFFER,item.vertices,gl.DYNAMIC_DRAW);
   gl.uniformMatrix4fv(shader.Model,false,item.matrix);
   gl.uniform3fv(shader.Scale,item.scale);
   gl.uniform3fv(shader.Color,item.color);
   gl.uniform1f(shader.Material,item.material||0);
   gl.uniform1f(shader.Emissive,item.glow||0);
-  gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+  gl.drawArrays(gl.TRIANGLES,0,item.vertices?item.vertices.length/6:mesh.count);
 }
 const catAnimation={pace:0,crouch:0};
+const catLegSides=10;
+const catLegCircle=Array.from({length:catLegSides},(_,i)=>{
+  const angle=i*TAU/catLegSides;
+  return [Math.cos(angle),Math.sin(angle)];
+});
+const catLegVertices=new Float32Array(6*catLegSides*36);
+function drawCatLeg(actor,hip,knee,ankle,front){
+  // A tapered skin follows the joints from shoulder to wrist and from haunch to hock.
+  const between=(from,to,t)=>from.map((start,i)=>mix(start,to[i],t));
+  const centers=[
+    [hip[0],hip[1]+.13,hip[2]],
+    [hip[0],hip[1]+.04,hip[2]],
+    between(hip,knee,.46),
+    knee,
+    between(knee,ankle,.46),
+    between(knee,ankle,.84),
+    [ankle[0],ankle[1]-.012,ankle[2]]
+  ];
+  const radii=[[.11,.12],[front?.094:.127,front?.112:.155],[front?.074:.098,front?.084:.115],
+    [front?.061:.077,.075],[.048,.061],[.040,.052],[.042,.055]];
+  const rings=radii.map(([width,depth],i)=>{
+    const [x,y,z]=centers[i];
+    const before=centers[Math.max(0,i-1)], after=centers[Math.min(centers.length-1,i+1)];
+    const tilt=Math.atan2(after[2]-before[2],Math.max(.04,before[1]-after[1]));
+    const s=Math.sin(tilt),c=Math.cos(tilt);
+    return catLegCircle.map(([u,v])=>[[x+u*width,y+v*depth*s,z+v*depth*c],[u,v*s,v*c]]);
+  });
+  let offset=0;
+  for(let row=0;row<rings.length-1;row++)for(let i=0;i<catLegSides;i++){
+    const next=(i+1)%catLegSides;
+    const top=rings[row],bottom=rings[row+1];
+    for(const [position,normal] of [top[i],bottom[i],bottom[next],top[i],bottom[next],top[next]]){
+      catLegVertices.set(position,offset);
+      catLegVertices.set(normal,offset+3);
+      offset+=6;
+    }
+  }
+  const leg=element('catLeg',front?'b98159':'b27a53',actor.x,0,actor.z,1,1,1,{yaw:actor.yaw,material:14});
+  leg.vertices=catLegVertices;
+  draw(leg);
+}
 function drawCat(actor, animationTime, dt) {
   const cosine=Math.cos(actor.yaw), sine=Math.sin(actor.yaw);
   const settle=1-Math.exp(-Math.max(0,dt)*15);
@@ -2980,14 +3053,12 @@ function drawCat(actor, animationTime, dt) {
     const footZ=mix(hipZ+stride+(front?.072+.28*prowl:-.058-.18*prowl),1.22,extension);
     const kneeZ=mix(hipZ,footZ,.52)+(front?-.032:.12);
     const kneeY=mix(hipY,.10+lift,front?.47:.54);
-    const footY=mix(.093+lift,.095,extension);
-    const joint=(y,z,x=legX)=>{const [wx,wz]=at(x,z);return [wx,y,wz];};
-    const knee=joint(kneeY,kneeZ);
-    animalSegment('sphere',front?'bd875b':'b07a54',joint(hipY,hipZ),knee,front?.20:.28,front?.24:.31,.12);
+    const footY=mix(.082+lift,.089,extension);
     const pawX=mix(legX,.095,extension);
-    animalSegment('sphere','bf936b',knee,joint(footY,footZ,pawX),.142,.18,.094);
+    const kneeX=mix(legX,pawX,.42);
+    drawCatLeg(actor,[legX,hipY,hipZ],[kneeX,kneeY,kneeZ],[pawX,footY,footZ],front);
     const [px,pz]=at(pawX,footZ+.06);
-    draw(element('sphere','dec4a5',px,footY,pz,.228,.157,.29,{yaw:actor.yaw,pitch:-lift}));
+    draw(element('catPaw','ddc3a5',px,footY-.016,pz,.184,.126,.242,{yaw:actor.yaw,pitch:-lift*.8,material:15}));
   }
   const catDistance=Math.hypot(view.position[0]-actor.x,view.position[2]-actor.z);
   if(catDistance<6.25){
@@ -3008,7 +3079,7 @@ function drawCat(actor, animationTime, dt) {
       animalSegment('tube','8a6654',middle,corner,.007,.007,.003);
     }
   }
-  const tailYaw=actor.yaw+Math.sin(animationTime*2.8)*mix(.22,.10,rush);
+  const tailYaw=actor.yaw+Math.sin(animationTime*2.15)*mix(.19,.09,rush);
   draw(element('catTail','b87c50',actor.x-sine*.67,.79+bob-prowl*.68,actor.z-cosine*.67,
     1,.88-rush*.31,1,{yaw:tailYaw,material:6}));
 }
