@@ -1613,6 +1613,15 @@ function kitchen() {
     box('948468',2.88,1.97,z,.12,.073,.34);
   }
   box('6b4c36',.8,2.66,11.3,1.39,.058,.83,{material:2});
+  // A plate, an uneven slice, and a knife share the cutting board.
+  place('drum','c6baa0',.65,2.71,11.28,.51,.057,.46,{material:11});
+  place('tube','ded1af',.65,2.739,11.28,.414,.033,.383,{material:11});
+  box('a16e46',.62,2.799,11.30,.27,.096,.22,{yaw:-.22,material:2});
+  box('dfbb84',.62,2.847,11.30,.224,.025,.18,{yaw:-.22,material:11});
+  for(const [x,z,size] of [[.87,11.36,.07],[.96,11.47,.032],[.89,11.54,.042]])
+    place('sphere','c49a63',x,2.697,z,size,.031,size*.73,{material:2});
+  box('b6afa0',.99,2.702,11.17,.22,.016,.052,{yaw:-.34,material:5});
+  box('775440',1.18,2.711,11.23,.181,.042,.062,{yaw:-.34,material:2});
   jar(-1,2.66,12.25,'8e5a41',1.42);
   jar(-.46,2.66,12.64,'6d8571',1.15);
   place('drum','cdb78a',1.6,2.76,12.38,.84,.21,.84);
@@ -1692,6 +1701,18 @@ function dressPaintedKitchen(){
       place('sphere',(i+side)%2?'74845a':'59694a',x+side*spread,y+side*.025,plantZ-.15,
         .228-i*.006,.107,.052,{roll:side*.60,material:11});
     }
+  }
+  // A recipe board and utensils live on the wall beside the window.
+  box('8f7152',1.63,2.45,21.836,.80,1.00,.109,{material:2});
+  box('d5c09a',1.63,2.44,21.773,.68,.84,.024,{material:11});
+  box('8e7150',1.63,2.87,21.743,.18,.069,.034,{material:5});
+  for(const [y,w] of [[2.70,.36],[2.59,.28],[2.34,.42],[2.24,.31]]){
+    box('978064',1.60,y,21.754,w,.020,.009,{material:11});
+  }
+  for(const [x,y,dish] of [[.54,2.45,'a2825e'],[.96,2.33,'bb9b71']]){
+    box('92764f',x,y+.31,21.844,.118,.067,.104,{material:5});
+    box(dish,x,y+.098,21.776,.065,.463,.052,{material:2});
+    place('sphere',dish,x,y-.153,21.768,.203,.242,.062,{roll:x>.6?.18:-.09,material:2});
   }
   box('735a41',.51,.80,21.23,.16,.19,.12,{material:10});
   place('sphere','e4b876',.51,.80,21.159,.094,.11,.027,{glow:.86});
@@ -1804,6 +1825,23 @@ function pantry() {
       x+Math.sin(i*2.3)*.12,.035,z+i*.16,.063,.041,.095,{yaw:i*.97,material:2});
   }
   makeWindow(-2.1,22.86,2.9,1.72,3.17);
+  // The rear wall holds baskets and string for refilling the dry goods jars.
+  box('87674d',-5.18,1.67,22.61,2.58,.129,.592,{material:2});
+  for(const x of [-6.22,-4.20])
+    box('674e3d',x,1.48,22.72,.122,.32,.32,{material:2});
+  for(const [x,w,h] of [[-5.83,.69,.32],[-4.97,.48,.28]]){
+    place('drum','9a784d',x,1.73+h*.5,22.57,w,h,w*.77,{material:3});
+    place('tube','bd9d64',x,1.73+h,22.57,w*1.03,.059,w*.80,{material:3});
+    place('tube','64533b',x,1.728+h+.023,22.57,w*.86,.017,w*.64,{material:11});
+    box('a5875c',x,1.84+h,22.57,.053,.19,.065,{material:2});
+    box('a5875c',x,1.93+h,22.57,.31,.057,.065,{material:2});
+  }
+  box('806d52',2.45,2.73,22.81,.72,.11,.15,{material:2});
+  for(const [x,y,color] of [[2.20,2.30,'997653'],[2.64,2.20,'937e59']]){
+    box('b7a17a',x,y+.23,22.72,.040,.49,.042,{material:3});
+    for(const [dx,h] of [[-.077,-.022],[.039,-.077],[.091,.024]])
+      place('sphere',color,x+dx,y+h,22.671,.13,.18,.089,{roll:dx*4,material:11});
+  }
   for(const z of [2.13,8.45,14.82,21.32]) box('514e43',0,4.49,z,16,.27,.23,{material:2});
   pipe(7.02,1.0,2.2,4.38);
   box('5c5340',-.56,4.23,10.86,.064,.72,.064,{material:5});
@@ -1919,7 +1957,25 @@ function sinkRoom() {
   place('drum','88a48e',-4.15,1.70,14.14,.36,.106,.36,{material:11});
   box('ad9965',-4.15,1.782,14.14,.240,.066,.184,{roll:-.13,material:3});
   jar(-4.02,top,6.19,'617e78',1.15);
-  jar(-3.96,top,14.91,'8a643e',.86);
+  jar(-4.11,top,15.18,'8a643e',.86);
+  // Plates lean on the drain rack on the back corner of the counter.
+  for(const x of [-4.22,-3.64])box('819489',x,top+.05,14.33,.050,.093,.92,{material:5});
+  for(const z of [13.93,14.14,14.38,14.61,14.76]){
+    box('788d84',-3.93,top+.061,z,.60,.057,.029,{material:5});
+  }
+  for(const [z,size,color] of [[14.04,.45,'ccd2b9'],[14.25,.50,'aebcaf'],[14.48,.43,'d4c9a7']]){
+    const tilted={pitch:1.35,material:11};
+    place('tube',color,-3.94,top+size*.51+.058,z,size,.053,size,tilted);
+    place('tube','a29b80',-3.94,top+size*.51+.067,z-.030,size*.76,.013,size*.76,tilted);
+    place('tube',color,-3.94,top+size*.51+.071,z-.040,size*.66,.010,size*.66,tilted);
+  }
+  // Peg rail and apron on the opposite wall do not extend into the running lane.
+  box('7e7864',6.928,2.28,7.13,.116,.14,2.16,{material:10});
+  for(const z of [6.37,7.15,7.89])box('b2a489',6.825,2.29,z,.142,.061,.065,{material:2});
+  for(const [z,y,w,color] of [[6.45,1.63,.49,'8f9f8b'],[7.14,1.72,.57,'bb9e78']]){
+    box(color,6.845,y,z,.070,1.10,w,{material:3});
+    box('c8b697',6.801,y-.42,z,.034,.064,w+.013,{material:3});
+  }
   crate(5.44,11.87,1.14,1.84,.53,'7d6854');
   crate(1.95,11.53,1.26,1.61,1.22,'a27d54');
   narrowPass(3.55,8.72,1.85,1.40,'80694c');
@@ -2027,6 +2083,10 @@ function laundryRoom() {
     box('655b65',x,1.76,z,2.52,.055,.095);
     box(['a65e51','a39d76','536f79','917381'][i],x-.83,1.25,z,.61,1.00,.047,{material:3});
     box('ccc1ae',x-.83,.772,z,.62,.085,.055,{material:3});
+    for(const dx of [-.19,.19]){
+      box('aa8760',x-.83+dx,1.757,z-.032,.062,.125,.058,{roll:dx*.45,material:2});
+    }
+    if(i%2===0)box('b6a38a',x-.83,1.119,z-.032,.52,.061,.016,{material:3});
   }
   // Leave a floor aisle between the wall-side crates and the washer and rack.
   crate(-6.23,1.85,1.08,1.19,.93,'82665c');
@@ -2038,6 +2098,22 @@ function laundryRoom() {
   dressLaundryRoom();
 }
 function dressLaundryRoom(){
+  // A laundry basket rests on the crate and folded linens are stored against the wall.
+  const basketX=-6.23,basketZ=1.85;
+  place('drum','967550',basketX,1.13,basketZ,.72,.40,.61,{material:3});
+  place('tube','b89464',basketX,1.31,basketZ,.73,.064,.64,{material:3});
+  place('sphere','c3a185',basketX-.09,1.34,basketZ,.34,.17,.36,{material:3});
+  place('sphere','9fa59a',basketX+.15,1.33,basketZ+.07,.37,.13,.32,{material:3});
+  for(const [y,w,color] of [[.969,1.035,'90714e'],[1.065,.89,'b79868'],[1.170,.72,'9a8b71']])
+    place('tube',color,basketX,y,basketZ,w*.68,.021,w*.60,{material:3});
+  box('637a69',-6.70,1.76,12.10,.43,.103,2.04,{material:10});
+  for(const z of [11.35,12.84])box('647066',-6.82,1.58,z,.16,.29,.125,{material:5});
+  for(const [z,colors] of [[11.73,['a9a48c','71877b','b1a98d']],[12.39,['b99076','a9a286','888b79']]]){
+    for(const [i,color] of colors.entries()){
+      box(color,-6.67,1.85+i*.091,z+(i%2)*.045,.37-i*.031,.090,.53-i*.068,{material:3,yaw:i*.085});
+      box('ad9f87',-6.473-i*.016,1.84+i*.091,z+(i%2)*.045,.018,.020,.44-i*.059,{material:3});
+    }
+  }
   // Service pipes and cable clips follow the walls, clear of the playable aisle.
   for(const [x,color] of [[-6.75,'536b66'],[-6.51,'a28a63']]){
     pipe(x,5.35,2.27,4.38,color);
