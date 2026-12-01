@@ -224,6 +224,22 @@ html[lang=en] #coopLobby{align-items:safe center}
 #cageWarningStatus:empty{display:none}
 #outsideWarning{position:absolute;left:50%;bottom:clamp(84px,17vh,155px);transform:translateX(-50%);width:max-content;max-width:86vw;padding:9px 14px;border:1px solid #d08f67;border-radius:7px;background:#43251fee;color:#fff0dc;text-align:center;box-shadow:0 3px 15px #0007}
 @media(pointer:coarse){#cageWarn kbd{display:none}}
+#workshopSheet{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:#141b1be8;overflow:auto;padding:14px}
+.workshop-dialog{width:min(100%,630px);border-color:#d3a96b75}
+.workshop-parts,.workshop-bins{display:flex;gap:7px;flex-wrap:wrap;margin-block:14px}
+.workshop-parts button{display:grid;gap:6px;flex:1;min-width:115px;text-align:left}
+.workshop-parts button[aria-pressed=true]{border-color:#e8c38a;color:#ffe0a2;background:#45544c}
+.workshop-parts small{font-weight:400;color:#ddd3b8}
+#workshopInk,#penPaper,#penFinds canvas{display:block;width:min(100%,335px);height:auto;border:1px solid #795f42;border-radius:5px}
+#workshopInk{touch-action:none;cursor:crosshair}
+#workshopDrawing[hidden]+#workshopNote+div #workshopErase{display:none}
+#workshopPenPanel{display:none;align-self:start}
+.workshop-cage #workshopPenPanel{display:block}
+.workshop-cage .maze-panel,.workshop-cage .cage-side,.workshop-cage #cageWarn{display:none}
+#penFinds{margin-block:12px}
+#penFinds canvas{width:min(100%,180px);margin-bottom:7px}
+#workshopNotes{grid-column:1 / -1}
+@media(max-height:520px){#workshopSheet{place-items:start center}}
 </style>
 </head>
 <body>
@@ -234,7 +250,7 @@ html[lang=en] #coopLobby{align-items:safe center}
     <h1>墙缝夜行</h1>
     <p id="lead">厨房熄灯了。钻出墙缝，跟着气味找吃的。猫也醒着。</p>
     <div class="mode-actions"><button id="start" class="primary">单人游戏 <span aria-hidden="true">→</span></button><button id="visitDen" class="utility">我的小窝</button><button id="openCoop" class="utility">联机双人</button></div>
-    <label class="level-picker" for="startLevel">起始关卡 <select id="startLevel"><option value="0">第 1 关 · 厨房</option><option value="1">第 2 关 · 储藏室</option><option value="2">第 3 关 · 水槽</option><option value="3">第 4 关 · 洗衣房</option></select></label>
+    <label class="level-picker" for="startLevel">起始关卡 <select id="startLevel"><option value="0">第 1 关 · 厨房</option><option value="1">第 2 关 · 储藏室</option><option value="2">第 3 关 · 水槽</option><option value="3">第 4 关 · 洗衣房</option><option value="4">第 5 关 · 借宿书房</option></select></label>
     <div class="controls-list"><div><kbd>WASD</kbd> 移动</div><div>鼠标 / 拖动 转视角</div><div><kbd>C</kbd> 贴地潜行</div><div><kbd>Q</kbd> 嗅闻</div><div><kbd>Space</kbd> 跳跃</div><div><kbd>Shift</kbd> 冲刺</div></div>
     <p id="touchHelp">左手拖动摇杆移动，右手拖动画面转向。</p>
     <div class="language-picker" role="group" aria-label="语言"><button type="button" class="utility" data-language="zh" lang="zh-CN" aria-pressed="true">中文</button><button type="button" class="utility" data-language="en" lang="en" aria-pressed="false">English</button></div>
@@ -243,7 +259,7 @@ html[lang=en] #coopLobby{align-items:safe center}
 </section>
 <div id="hud" hidden>
   <header><span class="chapter" id="chapter"></span><strong id="levelName"></strong><span id="task"></span><div id="progress"></div><div id="clues"><span id="clueHeading">数字线索</span><span id="clueDigits"></span></div><span id="guestConnected" hidden>联机 · 笼外</span></header>
-  <div id="tools"><button id="audio" class="utility" aria-label="切换音效" aria-pressed="true">音效 开</button><button id="pause" class="utility">暂停</button><button id="gameMenu" class="utility">主菜单</button></div>
+  <div id="tools"><button id="audio" class="utility" aria-label="切换音效" aria-pressed="true">音效 开</button><button id="pause" class="utility">暂停</button><button id="gameMenu" class="utility">主菜单</button><button id="workshopNotes" class="utility" type="button" hidden>图纸</button></div>
   <div id="alert"><span id="alertText">猫没发现你</span><span class="bar"><i id="alertFill"></i></span></div>
   <span id="crosshair"></span><p id="prompt" hidden></p><button id="lockPrompt" type="button" hidden><kbd>E</kbd> 打开密码锁</button><button id="climbPrompt" type="button" hidden><kbd>F</kbd><span id="climbAction">抓住爬架</span></button><button id="pushCanPrompt" type="button" hidden><kbd>E</kbd><span id="noiseAction">推下空罐头</span></button><p id="toast" role="status" hidden></p>
   <div id="markers"></div>
@@ -280,6 +296,17 @@ html[lang=en] #coopLobby{align-items:safe center}
       <p id="lockHistory" hidden></p>
       <div class="dialog-actions"><button type="submit" class="primary">试着开锁 <span aria-hidden="true">→</span></button><button id="closeLock" type="button" class="utility">先离开</button><button id="lockMenu" type="button" class="utility">主菜单</button></div>
     </form>
+  </section>
+</div>
+<div id="workshopSheet" hidden>
+  <section class="dialog workshop-dialog" role="dialog" aria-modal="true" aria-labelledby="workshopTitle">
+    <h2 id="workshopTitle">书桌上的图纸</h2>
+    <p>房间主人留下了半套机关。一本掉落的书挡住了墙洞，也许能用机关把它推开。</p>
+    <p>弹珠沿轨道前进，推倒骨牌，松开弹簧夹。吊篮顺着鞋带滑下，碰动杠杆顶开书。</p>
+    <div id="workshopPartButtons" class="workshop-parts"></div>
+    <div id="workshopDrawing" hidden><canvas id="workshopInk" width="420" height="205" aria-label="纸片上的零件轮廓，可以用手指或鼠标添加笔迹"></canvas></div>
+    <p id="workshopNote" role="status" hidden></p>
+    <div class="dialog-actions"><button type="button" class="primary" id="closeWorkshop">继续探索</button><button type="button" class="utility" id="workshopErase">擦掉笔迹</button><button type="button" class="primary" id="workshopSend" hidden>举起纸条给队友看</button></div>
   </section>
 </div>
 <div id="coopLobby" hidden>
@@ -349,6 +376,17 @@ html[lang=en] #coopLobby{align-items:safe center}
         <p id="wireFeedback" role="status"></p><div class="maze-foot">方向键 / WASD / 点相邻格 <span><i></i> 机关</span></div>
       </section>
       </div>
+      <section id="workshopPenPanel" class="cage-panel">
+        <div class="cage-heading"><h3>围栏里的玩具</h3></div>
+        <p id="penNote">等外面的队友递来纸条。</p>
+        <canvas id="penPaper" width="420" height="205" aria-label="队友的纸条" hidden></canvas>
+        <div id="penBins" class="workshop-bins" hidden></div>
+        <div id="penFinds" hidden></div>
+        <p id="penFeedback" role="status"></p>
+        <button id="penPass" type="button" class="primary" hidden>把零件递出去</button>
+        <button id="penTaut" type="button" class="primary" hidden>拉紧鞋带</button>
+        <p id="penStatus" role="status"></p>
+      </section>
       <div class="cage-side">
         <section class="cage-panel signals-panel">
           <div class="cage-heading"><h3>栏杆外的暗号</h3><span id="outsideProgress"></span></div>
@@ -400,6 +438,99 @@ html[lang=en] #coopLobby{align-items:safe center}
 'use strict';
 const $ = id => document.getElementById(id);
 const englishUi={
+  "第 5 关 · 借宿书房": "Level 5 · A Room of One's Own",
+  "借宿书房": "A Room of One's Own",
+  "照着图纸修好连锁机关，顶开堵住墙洞的书。": "Repair the chain reaction to move the book blocking the mouse hole.",
+  "书桌上的图纸": "Blueprint on the Desk",
+  "房间主人留下了半套机关。一本掉落的书挡住了墙洞，也许能用机关把它推开。": "The student left a half-built machine. A fallen book blocks your mouse hole. Maybe the machine can move it.",
+  "图纸": "Blueprint",
+  "弹珠沿轨道前进，推倒骨牌，松开弹簧夹。吊篮顺着鞋带滑下，碰动杠杆顶开书。": "The marble rolls down the track and knocks the dominoes into the clip. The basket rides the shoelace to the lever and nudges the book aside.",
+  "纸片上的零件轮廓，可以用手指或鼠标添加笔迹": "Part sketch. Draw on it with a finger or mouse.",
+  "继续探索": "Keep Exploring",
+  "擦掉笔迹": "Erase Extra Marks",
+  "举起纸条给队友看": "Show Sketch to Partner",
+  "围栏里的玩具": "Inside the Playpen",
+  "队友的纸条": "Your Partner's Sketch",
+  "把零件递出去": "Pass the Part Through",
+  "拉紧鞋带": "Tighten the Shoelace",
+  "弧形轨道": "Curved Track",
+  "弹簧夹": "Spring Clip",
+  "滑索吊篮": "Zipline Basket",
+  "左侧书架上层": "Upper Shelf on the Left",
+  "床底的旧鞋旁": "By the Old Shoe Under the Bed",
+  "右后方的书包旁": "Next to the Backpack",
+  "布袋": "Cloth Bag",
+  "积木盒": "Block Box",
+  "玩具卡车": "Toy Truck",
+  "布袋里是一只折叠的弹簧夹。": "There's a folded spring clip in the cloth bag.",
+  "积木下压着一段弧形轨道。": "There's a curved track beneath the blocks.",
+  "翻开车斗，里面挂着滑索吊篮。": "A zipline basket is hanging inside the truck.",
+  "书桌图纸": "Blueprint on Desk",
+  "看图纸": "Read Blueprint",
+  "围栏递物口": "Playpen Handoff",
+  "接过零件": "Take the Part",
+  "纸片": "Paper Scrap",
+  "捡起纸片": "Pick Up Paper",
+  "断铅笔芯": "Piece of Pencil Lead",
+  "捡起笔芯": "Pick Up Pencil Lead",
+  "弹珠起点": "Marble Start",
+  "放开弹珠": "Release Marble",
+  "安装零件": "Install Part",
+  "递纸条": "Show Sketch",
+  "捡起零件": "Pick Up Part",
+  "试放弹珠": "Test the Marble",
+  "洞口打开了，钻回墙洞。": "The hole is open. Head home.",
+  "看弹珠把机关带起来！": "Watch the chain reaction!",
+  "沿金色爬架爬上书桌，查看图纸。": "Climb the golden ladder and read the blueprint.",
+  "让围栏里的队友拉紧鞋带。": "Ask your partner to tighten the shoelace.",
+  "回到书桌上放开弹珠。": "Return to the desk to release the marble.",
+  "在书桌上捡起纸片和断铅笔芯。": "Pick up the paper and pencil lead on the desk.",
+  "队友正在围栏里找零件。": "Your partner is looking for the part.",
+  "沿图纸上的位置把零件装回去。": "Use the blueprint to find the slot.",
+  "用图纸描出零件，到围栏边给队友看。": "Trace the part and show your sketch at the playpen.",
+  "照图纸找零件。按 Q 可标出当前目标。": "Find parts with the blueprint. Press Q to mark your goal.",
+  "已安装的零件": "Parts installed",
+  "当前目标": "Current Goal",
+  "捡到了纸片。": "Got the paper.",
+  "捡到了断铅笔芯。": "Got the pencil lead.",
+  "接到了队友递来的零件。": "Got the part from your partner.",
+  "拿到零件，回书桌安装。": "Take the part back to the desk.",
+  "装好了，可以去试放弹珠。": "Installed. You can test the marble.",
+  "先请围栏里的队友拉紧鞋带。": "Ask your partner to tighten the shoelace first.",
+  "书被顶开了！回墙洞。": "The book moved! Head to the mouse hole.",
+  "弹珠从缺掉的轨道落下了。": "The marble fell through the gap in the track.",
+  "骨牌倒了，但夹子没松开。": "The dominoes fell, but the clip stayed shut.",
+  "鞋带上还缺一个吊篮。": "The shoelace is missing its basket.",
+  "从桌前的金色爬架上去。": "Use the golden ladder in front of the desk.",
+  "正在标出目标": "Marking Your Goal",
+  "Q · 指路": "Q · Mark Goal",
+  "已安装": "Installed",
+  "带在身上": "In Your Paws",
+  "待寻找": "Missing",
+  "先在书桌上找到纸片和断铅笔芯。": "Find the paper and pencil lead on the desk first.",
+  "递出的纸条会留在栏杆边。队友找到零件后就能递回来。": "Your sketch stays at the rails. Your partner can pass you the part when they find it.",
+  "选一个零件描出轮廓。也可以用笔芯画个箭头或加个记号。": "Choose a part to trace. Add an arrow or a little drawing if you like.",
+  "纸条递过去了。可以先回书桌，等队友把零件放在递物口。": "Sketch sent. Your partner will leave the part at the handoff slot.",
+  "队友拉紧了鞋带，可以放弹珠了！": "Your partner tightened the shoelace. Release the marble!",
+  "看看纸条的轮廓，这个零件形状不同。": "Check the sketch. This part has a different shape.",
+  "零件放在围栏递物口了，过去拿。": "The part is ready at the playpen handoff.",
+  "第 5 关 · 围栏内": "Level 5 · Inside the Playpen",
+  "等外面的队友递来纸条。": "Wait for your partner's sketch.",
+  "看看纸条上的轮廓，再去玩具里找同样的零件。": "Match the outline on the sketch to a part in the toys.",
+  "围栏门和墙洞都打开了！": "The playpen and the mouse hole are open!",
+  "今晚顺利回家了。": "You made it home tonight.",
+  "队友暂停了。": "Your partner paused.",
+  "鞋带拉紧了。等队友放开弹珠。": "The shoelace is tight. Wait for your partner to release the marble.",
+  "零件放在递物口了。": "The part is at the handoff.",
+  "找到了。把零件递到栏杆外。": "Found it. Pass the part through the rails.",
+  "先翻一个容器，看看里面有什么。": "Open a toy container and see what's inside.",
+  "连接暂时断开，请再试一次。": "The connection dropped. Try again.",
+  "拿起这个零件": "Pick Up This Part",
+  "下一关到学生房间，照图纸修好机关，打开回家的墙洞。": "Head to the student's room and fix the chain reaction to open the mouse hole.",
+  "墙洞打开了！": "The Mouse Hole Is Open!",
+  "弹珠、骨牌、吊篮和杠杆一起把挡路的书挪开了。": "The marble, dominoes, basket and lever moved the book out of the way.",
+  "队友在房间右后方的围栏里。先上书桌查看图纸。": "Your partner is in the playpen at the back right. Read the blueprint on the desk first.",
+
   "抓住爬架": "Grab Ladder",
   "抓着绳子":"On the rope",
   "抓住绳子":"Grab rope",
@@ -976,6 +1107,11 @@ const levels = [
       [-2.2,17.08],[-5.13,16.65],[-4.99,14.76],[-5.37,12.64],[-5.45,8.7],
       [-5.21,5.15],[-5.12,2.09],[-3.14,2.12],[-.95,2.28]],
     scene:'laundry'
+  },
+  {
+    title:'借宿书房', intro:'照着图纸修好连锁机关，顶开堵住墙洞的书。',
+    width:15,depth:18.8,spawn:[-2.94,1.42,0],home:[0,18.39],light:[-4.9,3.43,4.83],fog:'444354',
+    food:[],patrol:[[0,1],[0,2]],scene:'study'
   }
 ];
 const roomArt = {
@@ -991,6 +1127,10 @@ const roomArt = {
   sink:{
     floor:'7a8d88',wall:'547879',panel:'8a9f99',ceiling:'47616b',rear:'557979',
     lights:[[-1.10,2.96,18.05,.12,'77a9cf'],[-5.80,2.96,10.75,.26,'9ed7ce']]
+  },
+  study:{
+    floor:'86684f',wall:'72766e',panel:'889187',ceiling:'575460',rear:'696d78',
+    lights:[[-4.80,2.48,4.73,.15,'ffd087'],[-3.75,2.7,18.4,.069,'85a6df']]
   },
   laundry:{
     floor:'818378',wall:'697974',panel:'9e9c83',ceiling:'4a5956',rear:'627b76',
@@ -2529,7 +2669,544 @@ function drawStoveCourse(t){
   piece('tube','b0ad85',panCenter.x,2.59,panCenter.z,.79,.018,.79,{material:5});
   piece('box','ae8962',panCenter.x+Math.sin(c.angle)*1.05,2.56,panCenter.z+Math.cos(c.angle)*1.05,.32,.08,2.08,{yaw:c.angle});
 }
-const levelScenes={kitchen,pantry,sink:sinkRoom,laundry:laundryRoom};
+const workshopParts=[
+  {name:'弧形轨道',where:'左侧书架上层',color:'d6a665',source:[-5.11,1.68,12.19],socket:[-3.60,1.64,5.68],bin:1},
+  {name:'弹簧夹',where:'床底的旧鞋旁',color:'bd845c',source:[3.75,0,6.88],socket:[-2.20,1.64,6.16],bin:0},
+  {name:'滑索吊篮',where:'右后方的书包旁',color:'86ad9f',source:[2.85,0,12.42],socket:[-1.41,1.64,5.52],bin:2}
+];
+const workshopBins=[['布袋','布袋里是一只折叠的弹簧夹。'],['积木盒','积木下压着一段弧形轨道。'],['玩具卡车','翻开车斗，里面挂着滑索吊篮。']];
+const workshopPen=[5.18,0,13.88], workshopDesk=[-4.42,1.64,4.30],
+  workshopPaper=[-3.55,1.64,4.30], workshopPencil=[-2.64,1.64,4.30],
+  workshopStart=[-5.33,1.64,5.18], workshopArrival=[0,.34,17.20];
+const workshopCable=[[-1.36,1.92,5.52],workshopArrival];
+const workshopRunStops=[1.32,2.93,4.32,6.55];
+const workshopNear=([x,y,z],radius=.62)=>Math.hypot(x-player.x,z-player.z)<radius&&Math.abs(y-player.y)<.22;
+const workshopCount=parts=>parts.filter(Boolean).length;
+
+function workshopBeam(color,from,to,width,height=width){
+  const [x,y,z]=from,[dx,dy,dz]=to.map((value,i)=>value-from[i]);
+  const flat=Math.hypot(dx,dz);
+  return element('box',color,x+dx/2,y+dy/2,z+dz/2,width,height,Math.hypot(flat,dy),
+    {yaw:Math.atan2(dx,dz),pitch:-Math.atan2(dy,flat),material:2});
+}
+function studyRoom(){
+  const wood={material:2}, bookColors=['626d84','a06d67','607963','c99868','72647c'];
+  world.workshop={read:false,paper:false,pencil:false,owned:[false,false,false],installed:[false,false,false],
+    selected:0,ink:[],request:null,holding:null,taut:false,chain:null,door:null,contact:false};
+  const add=(...args)=>world.shapes.push(workshopBeam(...args));
+  // The desk, low bookcase and bed form distinct routes around the central rug.
+  solid('8f6b4e',-3.65,1.55,4.97,5.32,.18,3.24,wood);
+  box('ad8762',-3.65,1.56,3.338,5.35,.09,.055,wood);
+  for(const x of [-6.09,-1.20])for(const z of [3.53,6.42])solid('77583e',x,.73,z,.22,1.46,.22,wood);
+  climbRail(-2.94,3.39,0,1.64);
+  for(const z of [3.83,4.15,4.48])box('b28c62',-5.84,1.41,z,.49,.17,.29,wood);
+  box('d4bd86',...[-4.42,1.655,4.30],.78,.025,.58,{yaw:.09,glow:.18});
+  for(const z of [4.18,4.29,4.41])box('678584',-4.42,1.670,z,.54,.006,.016,{yaw:.09});
+  box('73584c',-5.82,1.69,5.69,.56,.10,.72,{yaw:.18});
+  place('tube','ad8057',-5.83,1.97,5.70,.069,.59,.069);
+  box('a67855',-5.65,2.23,5.62,.44,.072,.072,{yaw:.25});
+  place('cone','8d756b',-5.47,2.14,5.59,.40,.23,.40,{roll:.20});
+  place('sphere','ffe8ac',-5.45,2.03,5.59,.21,.06,.21,{glow:.85});
+  for(let i=0;i<3;i++){
+    box(bookColors[i],-5.45,1.68+i*.080,5.18,1.08,.08,.69,{yaw:.075*i,...wood});
+    box('ccb99a',-5.45,1.68+i*.080,4.84,.97,.048,.021);
+  }
+  makeWindow(-3.75,18.62,2.60,1.67,2.86);
+  for(const x of [-5.19,-2.31])box('6f7e79',x,2.76,18.45,.40,2.28,.11,{material:10});
+  box('b1a080',-3.75,1.93,18.42,2.93,.13,.37,wood);
+  for(const [x,y,z,w,h] of [[-.85,2.68,18.65,1.56,1.2],[-3.77,2.62,.05,2.15,1.2],[1.82,2.48,18.65,1.14,.83]]){
+    box('735c50',x,y,z,w+.10,h+.10,.07);
+    box('d4b897',x,y,z<1?z+.052:z-.052,w,h,.035);
+    for(let i=0;i<5;i++) box(bookColors[i],x+(i-2)*w*.13,y+h*(Math.sin(i*1.9)*.19),z<1?z+.075:z-.075,.08+w*.12,h*.10,.016,{roll:(i-2)*.21});
+  }
+  solid('7e6555',3.95,.56,6.92,4.25,.24,5.64,{...wood,cover:true});
+  for(const x of [2.04,5.84])for(const z of [4.32,9.52])solid('735b4c',x,.26,z,.18,.52,.23,wood);
+  solid('c2b3a1',3.95,.82,6.86,4.16,.33,5.62);
+  solid('687984',3.95,1.03,6.23,4.19,.18,4.16,{material:10});
+  for(const x of [2.32,5.58])box('829a9e',x,1.125,6.25,.15,.026,4.06);
+  for(const x of [2.93,4.94])place('sphere','d4c9af',x,1.06,8.84,1.57,.46,1.07);
+  solid('846653',3.95,.99,9.86,4.37,1.7,.18,wood);
+  box('816a57',3.15,.043,6.99,.31,.086,.83,{yaw:.21});
+  box('9f8877',3.37,.11,7.05,.37,.20,.82,{yaw:.21});
+  place('sphere','524641',3.38,.22,7.18,.19,.057,.29,{yaw:.21});
+  solid('907054',-5.11,.73,9.93,2.75,.18,1.84,wood);
+  solid('a17e5d',-5.11,1.59,12.0,2.75,.18,2.03,wood);
+  climbRail(-5.11,9.01,0,.82);
+  climbRail(-5.11,10.99,.82,1.68);
+  for(const x of [-6.39,-3.82]){
+    solid('785d4c',x,1.14,12.91,.16,2.28,.16,wood);
+    solid('785d4c',x,1.14,11.01,.16,2.28,.16,wood);
+  }
+  for(let i=0;i<7;i++){
+    const h=.45+.075*(i%3);
+    box(bookColors[i%5],-6.18+i*.32,1.68+h*.5,12.69,.27,h,.46,{roll:(i%3-1)*.06});
+    box('c9b49a',-6.18+i*.32,1.70+h*.75,12.45,.19,.051,.02);
+  }
+  solid('6b5c72',3.95,.47,12.05,1.59,.94,.87,{roll:.12,cover:true});
+  box('847387',3.93,.56,11.61,1.41,.60,.18,{roll:.12,material:10});
+  box('b39b77',3.95,.70,11.51,1.15,.04,.028,{roll:.12});
+  box('5b6878',.05,.012,10.77,5.30,.025,5.90,{material:10});
+  for(const x of [-2.48,2.58])box('adc0bc',x,.028,10.77,.10,.017,5.71);
+  for(const z of [8.13,13.39])box('ac9b90',.05,.028,z,5.20,.020,.13);
+  const hole=world.home;
+  world.workshop.blocker=obstacle(hole.x,.33,hole.z-.26,.98,.66,.17);
+  // Rails end at a small lever, whose long arm shifts the fallen book.
+  for(const [a,b] of [[[-5.38,1.92,5.18],[-4.06,1.74,5.63]],[[-3.18,1.72,5.69],[-2.22,1.70,5.69]]]){
+    add('a66e49',a,b,.36,.045);
+    for(const dz of [-.14,.14])add('c69260',[a[0],a[1]+.04,a[2]+dz],[b[0],b[1]+.04,b[2]+dz],.042,.066);
+  }
+  for(const [x,y,z] of workshopCable)box('776653',x,y-.13,z,.14,.48,.14,wood);
+  box('84674e',.08,.13,17.66,.42,.26,.60,wood);
+  if(coopHost()||mode==='guest'){
+    for(const x of [3.45,6.98])solid('7b7360',x,.43,16.31,.115,.86,4.24,{cover:true});
+    for(const x of [4.01,6.42])solid('7b7360',x,.43,14.20,1.13,.86,.12,{cover:true});
+    for(const x of [3.46,6.96])for(let i=0;i<13;i++)box('c7a87b',x,.41,14.22+i*.339,.054,.69,.057);
+    for(let i=0;i<12;i++)if(i<4||i>7)box('c7a87b',3.52+i*.306,.42,14.20,.056,.71,.055);
+    for(const x of [4.01,6.42])for(const y of [.10,.76])box('bda27a',x,y,14.20,1.16,.07,.10);
+    for(const x of [3.46,6.96])for(const y of [.10,.76])box('bda27a',x,y,16.31,.105,.07,4.21);
+    for(const [x,z,c] of [[4.24,17.17,'986b76'],[5.85,16.62,'788f8c'],[4.23,15.47,'a8875b']])
+      box(c,x,.16,z,.67,.32,.68,{material:2,roll:.09});
+    world.workshop.gate=obstacle(5.20,.43,14.22,1.24,.86,.12);
+  }
+}
+function workshopShape(index,x,y,z,scale=1,opening=0){
+  const {color}=workshopParts[index];
+  const piece=(type,c,dx,dy,dz,w,h,d,options)=>draw(element(type,c,x+dx*scale,y+dy*scale,z+dz*scale,w*scale,h*scale,d*scale,options));
+  if(index===0){
+    for(let i=0;i<5;i++)piece('box',color,(i-2)*.14,.044,(i-2)**2*.011,.159,.082,.32,{yaw:(2-i)*.13,material:2});
+    for(const side of [-1,1])for(let i=0;i<5;i++)
+      piece('box','ebc28b',(i-2)*.14,.101,side*.145+(i-2)**2*.011,.16,.063,.049,{yaw:(2-i)*.13});
+  }else if(index===1){
+    for(const side of [-1,1])piece('box',color,0,.108,side*(.086+.058*opening),.48,.080,.080,{roll:side*(.18+.24*opening),material:2});
+    piece('tube','e2bf8e',.02,.112,0,.123,.24,.123,{pitch:Math.PI/2,material:5});
+  }else{
+    piece('box',color,0,.095,0,.43,.17,.34,{material:2});
+    piece('box','c6b49a',0,.183,0,.29,.085,.22,{roll:.10});
+    for(const side of [-1,1])piece('box','a5b6a5',side*.16,.25,0,.04,.19,.035,{roll:side*.25});
+    piece('drum','cc9c64',0,.36,0,.125,.063,.125,{pitch:Math.PI/2});
+  }
+}
+function workshopTarget(){
+  const s=world.workshop;
+  if(!s.read)return {at:workshopDesk,label:'书桌图纸',action:'看图纸'};
+  if(s.delivery!=null)return {at:workshopPen,label:'围栏递物口',action:'接过零件',receive:s.delivery};
+  if(coopHost()&&!(s.paper&&s.pencil)){
+    return !s.paper?{at:workshopPaper,label:'纸片',action:'捡起纸片',tool:'paper'}:
+      {at:workshopPencil,label:'断铅笔芯',action:'捡起笔芯',tool:'pencil'};
+  }
+  const preferred=s.installed[s.selected]?s.installed.indexOf(false):s.selected;
+  const index=s.installed.indexOf(false)<0?-1:preferred;
+  if(index<0)return {at:workshopStart,label:'弹珠起点',action:'放开弹珠',test:true};
+  const part=workshopParts[index];
+  if(s.owned[index])return {at:part.socket,label:part.name,action:'安装零件',install:index};
+  if(coopHost())return {at:workshopPen,label:'围栏递物口',action:'递纸条',handoff:true};
+  return {at:part.source,label:part.name,action:'捡起零件',collect:index};
+}
+function workshopInteraction(){
+  const s=world.workshop;
+  if(s.door!==null||s.chain&&!s.chain.finished||player.climb)return null;
+  const goal=workshopTarget();
+  if(workshopNear(goal.at,goal.handoff||goal.receive!==undefined?1.05:.72))return goal;
+  if(workshopNear(workshopDesk,.69))return {action:'看图纸'};
+  if(s.read&&workshopNear(workshopStart,.74))return {action:'试放弹珠',test:true};
+  if(!s.read||coopHost())return null;
+  const collect=workshopParts.findIndex((part,i)=>!s.owned[i]&&!s.installed[i]&&workshopNear(part.source,.64));
+  return collect<0?null:{action:'捡起零件',collect};
+}
+function refreshWorkshop(){
+  const s=world.workshop;
+  const count=workshopCount(s.installed);
+  const text=s.door!==null?'洞口打开了，钻回墙洞。':s.chain&&!s.chain.finished?'看弹珠把机关带起来！':
+    !s.read?'沿金色爬架爬上书桌，查看图纸。':
+      coopHost()&&count===3&&!s.taut?'让围栏里的队友拉紧鞋带。':
+      count===3?'回到书桌上放开弹珠。':
+      coopHost()&&(!s.paper||!s.pencil)?'在书桌上捡起纸片和断铅笔芯。':
+      coopHost()&&s.request!==null?'队友正在围栏里找零件。':
+      s.owned.some(Boolean)?'沿图纸上的位置把零件装回去。':
+      coopHost()?'用图纸描出零件，到围栏边给队友看。':'照图纸找零件。按 Q 可标出当前目标。';
+  setText('task',text);
+  $('progress').lastElementChild.textContent=count+' / '+workshopParts.length;
+  $('progress').setAttribute('aria-label',ui('已安装的零件'));
+  for(let i=0;i<workshopParts.length;i++)$('progress').children[i].classList.toggle('filled',i<count);
+  $('clues').classList.remove('food-notebook');
+  setText('clueHeading','当前目标');
+  setText('clueDigits',s.door!==null?'墙洞':workshopTarget().label);
+  $('workshopNotes').hidden=!s.read;
+}
+function workshopInteract(){
+  if(mode!=='play'||!world.workshop)return false;
+  const goal=workshopInteraction();
+  if(!goal)return false;
+  const s=world.workshop;
+  if(goal.tool){
+    s[goal.tool]=true;
+    tell(goal.tool==='paper'?'捡到了纸片。':'捡到了断铅笔芯。',1.8);
+  }else if(goal.receive!==undefined){
+    s.owned[goal.receive]=true;s.selected=goal.receive;s.delivery=null;
+    tell('接到了队友递来的零件。',2);
+  }else if(goal.collect!==undefined){
+    s.owned[goal.collect]=true;s.selected=goal.collect;
+    tell('拿到零件，回书桌安装。',2);
+  }else if(goal.install!==undefined){
+    s.installed[goal.install]=true;s.owned[goal.install]=false;
+    playTone(319,.12,.07,'triangle',461);
+    tell('装好了，可以去试放弹珠。',1.8);
+  }else if(goal.test){
+    const gap=s.installed.indexOf(false),stop=gap<0?3:gap;
+    if(stop===3&&coopHost()&&!s.taut){tell('先请围栏里的队友拉紧鞋带。',2.2);return true;}
+    s.chain={start:time,stop,finished:false,beat:-1};
+    playTone(215,.18,.06,'sine',145);
+  }else {
+    openWorkshopSheet(Boolean(goal.handoff));
+    return true;
+  }
+  refreshWorkshop();
+  cageSnapshot();
+  return true;
+}
+function updateWorkshop(){
+  const s=world.workshop, chain=s.chain;
+  if(chain&&!chain.finished){
+    const t=time-chain.start;
+    const beat=t>=5.8?3:t>=3.16?2:t>=1.82?1:0;
+    if(beat>chain.beat){
+      chain.beat=beat;
+      if(beat===3)for(const [frequency,delay] of [[220,0],[392,.16],[523,.29]])playTone(frequency,.20,.065,'triangle',frequency*.84,delay);
+      else if(beat)playTone(195+beat*48,.12,.059,'triangle',126);
+    }
+    if(t>=workshopRunStops[chain.stop]){
+      chain.finished=true;
+      if(chain.stop===3){
+        s.door=time;
+        world.lock.openedAt=time;
+        world.obstacles=world.obstacles.filter(o=>o!==s.blocker&&o!==s.gate&&o!==world.lock.barrier);
+        if(cageRound)cageRound.escaped=true;
+        tell('书被顶开了！回墙洞。',3.4);
+        playUnlockSound();
+      }else{
+        s.selected=chain.stop;
+        tell(['弹珠从缺掉的轨道落下了。','骨牌倒了，但夹子没松开。','鞋带上还缺一个吊篮。'][chain.stop],3);
+      }
+      refreshWorkshop();cageSnapshot();
+    }
+  }
+  if(s.door!==null&&time-s.door>.7&&workshopNear([world.home.x,0,world.home.z],.39)){
+    showModal('win');return;
+  }
+  const contact=coopHost()&&workshopNear(workshopPen,1.05);
+  if(contact!==s.contact){s.contact=contact;cageSnapshot();}
+  const climb=nearbyClimb(),task=workshopInteraction();
+  $('climbPrompt').hidden=!climb||Boolean(chain&&!chain.finished);
+  if(climb)setText('climbAction',climb.up?'抓住爬架':'抓住下行爬架');
+  $('pushCanPrompt').hidden=!task;
+  if(task)setText('noiseAction',task.action);
+  const hint=player.climb?'按住 W 或 ↑ 往上爬，S 或 ↓ 往下爬':
+    s.door!==null?'洞口打开了，钻回墙洞。':
+      !s.read&&distance(player,{x:-2.94,z:3.0})<2.4&&!climb&&!task?'从桌前的金色爬架上去。':'';
+  $('prompt').hidden=!hint;setText('prompt',hint);
+  $('toast').hidden=time>=toastUntil;
+  setText('sniffLabel',time<sniffUntil?'正在标出目标':'Q · 指路');
+  setText('stance',player.climb?'在爬架上':player.low?'贴地潜行':'慢走 · C 潜行');
+  $('sniffFill').style.transform='scaleX('+clamp(1-(readyAt-time)/4.6,0,1)+')';
+  $('staminaFill').style.transform='scaleX('+player.stamina.toFixed(2)+')';
+}
+function drawWorkshop(inCage,filmTime){
+  const s=world.workshop, remote=inCage?cageGuest?.workshop:null;
+  const installed=remote?.installed??s.installed;
+  const chain=remote?.chain??s.chain;
+  const elapsed=chain?(inCage
+    ?chain.elapsed+(cageGuest.phase==='play'&&!chain.finished?Math.max(0,performance.now()-s.remoteAt)/1000:0)
+    :time-chain.start):0;
+  const t=chain?Math.min(elapsed,workshopRunStops[chain.stop]):0;
+  const opened=inCage?cageGuest?.open:s.door!==null;
+  const open=opened?1:chain?.stop===3?clamp((t-5.91)/.57,0,1):0;
+  const drawBox=(...args)=>draw(element('box',...args));
+  const [x,z]=[world.home.x,world.home.z];
+  drawBox('82758e',x+open*1.03,.338+open*.015,z-.27,.98,.66,.17,{roll:open*.44,material:2});
+  drawBox('c8b399',x+open*1.03,.65+open*.014,z-.26,.86,.033,.147,{roll:open*.44});
+  if(remote?.taut||s.taut||!coopHost()&&!inCage){
+    draw(workshopBeam('c4a27b',...workshopCable,.038,.038));
+  }else{
+    const [start,end]=workshopCable;
+    const sag=start.map((value,i)=>mix(value,end[i],.5)-(i===1?.31:0));
+    draw(workshopBeam('a18a74',start,sag,.038,.038));
+    draw(workshopBeam('a18a74',sag,end,.038,.038));
+  }
+  drawBox('9e805a',.04,.20,17.53,.22,.084,.87,{pitch:clamp((t-5.8)*2,0,1)*.45,material:2});
+  for(let i=0;i<workshopParts.length;i++){
+    const part=workshopParts[i];
+    if(!inCage&&!coopHost()&&!s.owned[i]&&!s.installed[i]&&s.read)workshopShape(i,...part.source,1.12);
+    const [px,py,pz]=part.socket;
+    if(!installed[i]){
+      drawBox('d2b186',px,py+.017,pz,.61,.021,.42,{glow:.31});
+      drawBox('755f54',px,py+.032,pz,.51,.010,.32);
+    }else if(i!==2){
+      workshopShape(i,px,py+(i===0?.045:0),pz,1,clamp((t-2.68)*5,0,1));
+    }else {
+      const u=t<4.14?0:clamp((t-4.14)/1.78,0,1);
+      workshopShape(i,...workshopCable[0].map((v,k)=>mix(v,workshopCable[1][k],u)-(k===1?.35:0)));
+    }
+  }
+  for(let i=0;i<5;i++){
+    const fall=clamp((t-1.73-i*.151)*4.3,0,1);
+    drawBox(i%2===0?'b28a70':'8a9b90',-2.20,1.78-fall*.09,5.67+i*.104+fall*.072,.166,.275,.043,
+      {pitch:-fall*1.43,material:2});
+  }
+  const roll=clamp(t/(chain?.stop===0?.84:1.72),0,1);
+  const ballDrop=chain?.stop===0?clamp((t-.84)*2.05,0,1):0;
+  draw(element('sphere','84b7bc',mix(-5.32,chain?.stop===0?-3.97:-2.21,roll),mix(1.99,1.79,roll)-ballDrop*.074,
+    mix(5.18,5.68,roll)+ballDrop*.33,.155,.155,.155,{glow:.24,material:5}));
+  if((coopHost()||inCage)&&!s.paper&&!remote?.paper)
+    drawBox('e1c7a0',workshopPaper[0],1.658,workshopPaper[2],.42,.026,.31,{yaw:.18,glow:.17});
+  if((coopHost()||inCage)&&!s.pencil&&!remote?.pencil)
+    drawBox('494044',workshopPencil[0],1.673,workshopPencil[2],.33,.052,.055,{yaw:-.42});
+  if(world.workshop.gate){
+    const gateY=.42+open*.82;
+    for(let i=0;i<7;i++)drawBox('c7a87b',4.61+i*.20,gateY,14.20,.058,.68,.062);
+    for(const y of [-.32,.33])drawBox('bda27a',5.20,gateY+y,14.20,1.20,.069,.09);
+    if(!inCage)drawMouse(5.19+open*.5,0,14.75-open*.85,Math.PI,.29,0,0,filmTime);
+    if((remote?.request??s.request)!==null)
+      drawBox('e4cca2',5.10,.39,14.13,.39,.30,.033,{roll:.10,glow:.26});
+    const delivery=remote?.delivery??s.delivery;
+    if(delivery!=null)workshopShape(delivery,5.16,.013,13.71,.75);
+  }
+}
+function workshopCamera(){
+  const c=world.workshop.chain;
+  if(mode!=='play'||!c||c.finished)return false;
+  const t=time-c.start,smooth=n=>{n=clamp(n,0,1);return n*n*(3-2*n);};
+  const chase=smooth((t-3.92)/2.12);
+  const pan=smooth(t/.56);
+  const yaw=.98-.56*chase;
+  setView(mix(player.x,-5.38+chase*3.94,pan),mix(player.y+player.eye,2.58-chase*1.54,pan),
+    mix(player.z,4.76+chase*10.32,pan),player.yaw+angleDiff(player.yaw,yaw)*pan,mix(player.pitch,-.29,pan));
+  return true;
+}
+
+function drawWorkshopPaper(canvas,index,strokes){
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  ctx.setTransform(canvas.width/100,0,0,canvas.height/100,0,0);
+  ctx.fillStyle='#ecd5a7';ctx.fillRect(0,0,100,100);
+  ctx.lineWidth=.16;ctx.strokeStyle='#81745850';
+  for(let i=10;i<100;i+=10){
+    ctx.beginPath();ctx.moveTo(i,4);ctx.lineTo(i,96);ctx.moveTo(3,i);ctx.lineTo(97,i);ctx.stroke();
+  }
+  ctx.lineCap='round';ctx.lineJoin='round';
+  const line=(points,color,width)=>{
+    if(!points.length)return;
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(...points[0]);
+    for(const point of points.slice(1))ctx.lineTo(...point);
+    if(points.length===1)ctx.lineTo(points[0][0]+.01,points[0][1]+.01);
+    ctx.stroke();
+  };
+  const ink='#466768';
+  if(index===0){
+    line([[20,71],[30,49],[41,35],[54,28],[67,29],[79,37]],ink,4);
+    line([[27,79],[37,57],[48,43],[58,38],[68,39],[75,45]],ink,2.8);
+    for(const [x,y] of [[31,58],[44,42],[59,33],[70,36]])line([[x,y],[x+4,y+9]],ink,1.8);
+  }else if(index===1){
+    line([[21,32],[50,45],[77,40],[67,49],[50,54],[22,72]],ink,3.8);
+    line([[21,39],[42,49],[23,65]],ink,2.6);
+    ctx.beginPath();ctx.ellipse(49,50,5,7,0,0,TAU);ctx.lineWidth=1.6;ctx.strokeStyle=ink;ctx.stroke();
+  }else if(index===2){
+    line([[30,53],[34,79],[64,79],[70,53],[30,53],[43,31],[49,24],[56,30],[70,53]],ink,3.7);
+    line([[41,59],[43,72],[57,72],[60,59]],ink,1.8);
+    ctx.beginPath();ctx.ellipse(51,25,6,8,0,0,TAU);ctx.lineWidth=2.4;ctx.strokeStyle=ink;ctx.stroke();
+  }
+  for(const stroke of strokes)line(stroke,'#7d4b40',1.55);
+}
+function renderWorkshopSheet(){
+  const s=world.workshop;
+  const note=$('workshopPartButtons');
+  for(const [i,button] of [...note.children].entries()){
+    const part=workshopParts[i];
+    const detail=s.installed[i]?'已安装':s.owned[i]?'带在身上':coopHost()?'待寻找':part.where;
+    button.querySelector('strong').textContent=ui(part.name);
+    button.querySelector('small').textContent=ui(detail);
+    button.setAttribute('aria-pressed',String(i===s.selected));
+  }
+  const available=coopHost()&&s.paper&&s.pencil;
+  for(const button of note.children) button.disabled=s.request!==null||s.delivery!=null;
+  $('workshopErase').disabled=s.request!==null||s.delivery!=null;
+  $('workshopDrawing').hidden=!available;
+  $('workshopNote').hidden=!coopHost();
+  setText('workshopNote',!available?'先在书桌上找到纸片和断铅笔芯。':
+    s.request!==null?'递出的纸条会留在栏杆边。队友找到零件后就能递回来。':
+    '选一个零件描出轮廓。也可以用笔芯画个箭头或加个记号。');
+  $('workshopSend').hidden=!available||!workshopNear(workshopPen,1.05);
+  $('workshopSend').disabled=s.installed[s.selected]||s.owned[s.selected]||s.request!==null||s.delivery!=null;
+  drawWorkshopPaper($('workshopInk'),s.selected,s.ink);
+}
+function openWorkshopSheet(handoff){
+  const s=world.workshop;
+  if(handoff&&!(s.paper&&s.pencil)){tell('先在书桌上找到纸片和断铅笔芯。',2);return;}
+  s.read=true;
+  clearGameInputs();unlockPointer();mode='workshop';
+  $('hud').inert=true;$('workshopSheet').hidden=false;
+  refreshWorkshop();renderWorkshopSheet();
+  $('closeWorkshop').focus({preventScroll:true});
+}
+function closeWorkshopSheet(){
+  if(mode!=='workshop')return;
+  $('workshopSheet').hidden=true;
+  begin(levelIndex,false);
+}
+function sendWorkshopNote(){
+  const s=world.workshop, index=s.selected;
+  if(mode!=='workshop'||!coopHost()||!s.paper||!s.pencil||s.request!==null||s.delivery!=null||
+     s.installed[index]||s.owned[index]||!workshopNear(workshopPen,1.05))return;
+  s.request=index;
+  if(!workshopCageSnapshot()){
+    s.request=null;
+    setText('workshopNote','连接暂时断开，请再试一次。');
+    return;
+  }
+  $('workshopSheet').hidden=true;
+  begin(levelIndex,false);
+  tell('纸条递过去了。可以先回书桌，等队友把零件放在递物口。',3.4);
+}
+function workshopCageSnapshot(){
+  const s=world.workshop;
+  return sendRoom({type:'state',index:levelIndex,round:cageRound.id,phase:mode==='workshop'?'play':mode,
+    open:s.door!==null,workshop:{
+      paper:s.paper,pencil:s.pencil,installed:s.installed,request:s.request,ink:s.request===null?[]:s.ink,
+      holding:s.holding,delivery:s.delivery??null,taut:s.taut,
+      chain:s.chain?{stop:s.chain.stop,elapsed:time-s.chain.start,finished:s.chain.finished}:null
+    }});
+}
+function acceptWorkshopCage(message){
+  const s=world.workshop;
+  if(!s||s.door!==null||(mode!=='play'&&mode!=='workshop'))return;
+  const {action,index}=message;
+  if(action==='taut'&&s.installed.every(Boolean)){
+    s.taut=true;
+    tell('队友拉紧了鞋带，可以放弹珠了！',3);
+  }else if(action==='pick'&&s.request!==null&&s.holding===null&&s.delivery==null&&Number.isInteger(index)&&workshopParts[index]){
+    if(index!==s.request){
+      sendRoom({type:'workshopFeedback',round:cageRound.id,text:'看看纸条的轮廓，这个零件形状不同。'});
+      return;
+    }
+    s.holding=index;
+  }else if(action==='pass'&&s.holding!==null&&s.holding===s.request){
+    s.delivery=s.holding;s.holding=null;s.request=null;
+    tell('零件放在围栏递物口了，过去拿。',3);
+  }else return;
+  refreshWorkshop();cageSnapshot();
+}
+function updateWorkshopGuest(state){
+  const data=state.workshop;
+  if(!Number.isSafeInteger(state.round)||state.round<1||!data||!Array.isArray(data.installed)||
+     data.installed.length!==3||data.installed.some(i=>typeof i!=='boolean')||typeof state.open!=='boolean')return;
+  const part=value=>value===null||Number.isInteger(value)&&value>=0&&value<workshopParts.length;
+  if(!part(data.request)||!part(data.holding)||!part(data.delivery))return;
+  if(!Array.isArray(data.ink)||data.ink.length>6||data.ink.some(line=>!Array.isArray(line)||line.length>16||
+    line.some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!Number.isInteger(n)||n<0||n>100))))return;
+  if(data.chain&&(!Number.isInteger(data.chain.stop)||data.chain.stop<0||data.chain.stop>3||
+    !Number.isFinite(data.chain.elapsed)||data.chain.elapsed<0))return;
+  const prior=cageGuest;
+  if(prior&&state.round<prior.round)return;
+  const fresh=prior?.round!==state.round;
+  cageRun=Math.max(cageRun,state.round);cageGuest=state;
+  $('cageScreen').classList.add('workshop-cage');
+  if(fresh){
+    $('cageScreen').classList.remove('immersive','inspecting');
+    createLevel(state.index);
+    cageWindowPose=null;cageWindowTarget=null;
+    $('penFinds').replaceChildren();$('penFinds').hidden=true;
+    setText('penFeedback','');
+  }
+  world.workshop.remoteAt=performance.now();
+  if(state.open&&!prior?.open)playUnlockSound();
+  setText('cageChapter','第 5 关 · 围栏内');
+  setText('cageTitle',levels[state.index].title);
+  $('cageNotice').hidden=true;
+  setText('penNote',data.request===null?'等外面的队友递来纸条。':'看看纸条上的轮廓，再去玩具里找同样的零件。');
+  setText('penStatus',state.phase==='win'?'今晚顺利回家了。':
+    state.open?'围栏门和墙洞都打开了！':state.phase==='paused'?'队友暂停了。':
+      data.taut?'鞋带拉紧了。等队友放开弹珠。':
+      data.delivery!==null?'零件放在递物口了。':
+      data.holding!==null?'找到了。把零件递到栏杆外。':
+      data.request!==null?'先翻一个容器，看看里面有什么。':'');
+  const playing=state.phase==='play'&&!state.open;
+  $('penPaper').hidden=data.request===null;
+  $('penBins').hidden=!playing||data.request===null||data.holding!==null;
+  $('penPass').hidden=!playing||data.holding===null;
+  $('penTaut').hidden=!playing||!data.installed.every(Boolean)||data.taut;
+  if(data.request===null||data.holding!==null)$('penFinds').hidden=true;
+  if(data.request!==null&&(fresh||prior.workshop?.request!==data.request))drawWorkshopPaper($('penPaper'),data.request,data.ink);
+}
+function setupWorkshopInputs(){
+  const partButtons=$('workshopPartButtons');
+  for(const [i,part] of workshopParts.entries()){
+    const button=document.createElement('button');
+    button.type='button';button.className='utility';
+    button.append(document.createElement('strong'),document.createElement('small'));
+    button.addEventListener('click',()=>{
+      const s=world.workshop;
+      if(s.selected!==i&&s.request===null)s.ink=[];
+      s.selected=i;refreshWorkshop();renderWorkshopSheet();
+    });
+    partButtons.append(button);
+  }
+  $('workshopNotes').onclick=()=>openWorkshopSheet(false);
+  $('closeWorkshop').onclick=closeWorkshopSheet;
+  $('workshopSend').onclick=sendWorkshopNote;
+  $('workshopErase').onclick=()=>{
+    if(world.workshop.request!==null)return;
+    world.workshop.ink=[];renderWorkshopSheet();
+  };
+  const sheet=$('workshopInk');
+  let stroke;
+  const cursor=event=>{
+    const r=sheet.getBoundingClientRect();
+    return [Math.round(clamp((event.clientX-r.x)/r.width*100,0,100)),
+      Math.round(clamp((event.clientY-r.y)/r.height*100,0,100))];
+  };
+  sheet.addEventListener('pointerdown',event=>{
+    const s=world.workshop;
+    if(!s||s.request!==null||event.button!==0||s.ink.length>=6||stroke)return;
+    stroke=[cursor(event)];s.ink.push(stroke);
+    sheet.setPointerCapture(event.pointerId);
+    drawWorkshopPaper(sheet,s.selected,s.ink);
+  });
+  sheet.addEventListener('pointermove',event=>{
+    if(!stroke||!sheet.hasPointerCapture(event.pointerId)||stroke.length>=16)return;
+    const p=cursor(event),last=stroke.at(-1);
+    if(Math.hypot(p[0]-last[0],p[1]-last[1])<3)return;
+    stroke.push(p);
+    drawWorkshopPaper(sheet,world.workshop.selected,world.workshop.ink);
+  });
+  sheet.addEventListener('lostpointercapture',()=>{stroke=null;});
+  const send=(action,index)=>{
+    if(!cageGuest?.workshop)return;
+    setText('penFeedback','');
+    if(!sendRoom({type:'workshop',round:cageGuest.round,action,index}))setText('penFeedback','连接暂时断开，请再试一次。');
+  };
+  for(const [bin,[name,description]] of workshopBins.entries()){
+    const button=document.createElement('button');
+    button.type='button';button.className='utility';
+    const label=document.createTextNode('');
+    registerUi(label,name);button.append(label);
+    button.addEventListener('click',()=>{
+      setText('penFeedback',description);
+      const index=workshopParts.findIndex(part=>part.bin===bin);
+      const shape=document.createElement('canvas');
+      shape.width=320;shape.height=160;shape.setAttribute('aria-label',ui(workshopParts[index].name));
+      drawWorkshopPaper(shape,index,[]);
+      const collect=document.createElement('button');
+      collect.type='button';collect.className='utility';collect.textContent=ui('拿起这个零件');
+      collect.onclick=()=>send('pick',index);
+      $('penFinds').replaceChildren(shape,collect);
+      $('penFinds').hidden=false;
+    });
+    $('penBins').append(button);
+  }
+  $('penPass').onclick=()=>send('pass');
+  $('penTaut').onclick=()=>send('taut');
+}
+
+const levelScenes={kitchen,pantry,sink:sinkRoom,laundry:laundryRoom,study:studyRoom};
 let software=null;
 function initSoftware() {
   const surface=$('software');
@@ -2946,7 +3623,10 @@ function createLevel(index) {
     item.marker=label;
     return label;
   }));
-  const dots=world.food.map(()=>Object.assign(document.createElement('i'),{className:'pip'}));
+  $('alert').hidden=Boolean(world.workshop);
+  $('workshopNotes').hidden=true;
+  const dots=Array.from({length:world.workshop?workshopParts.length:world.food.length},
+    ()=>Object.assign(document.createElement('i'),{className:'pip'}));
   $('progress').replaceChildren(...dots,document.createElement('span'));
   refreshGoal();
   $('alert').classList.remove('danger','searching');
@@ -3354,8 +4034,12 @@ function render(dt, filmTime) {
   const inCage=mode==='guest';
   const home=world.homecoming;
   const arriving=home?.arrivedAt!=null;
-  if(arriving){
+  if(world.workshop&&workshopCamera()){
+    // The test follows the moving parts from the desk to the lever.
+  } else if(arriving){
     denCamera(home);
+  } else if(inCage&&world.workshop){
+    setView(workshopPen[0],.34,14.87,Math.PI+cageWindowYaw+.43,-.035);
   } else if(inCage){
     const {x,z}=world.home;
     setView(x,.32,z+.072,Math.PI+cageWindowYaw,-.035);
@@ -3424,7 +4108,10 @@ function render(dt, filmTime) {
     draw(element('drum','d4b990',-5.93+drop*.88,.83-drop*drop*.78,11.55,.34,.058,.34,
       {roll:drop*2+Math.sin(elapsed*18)*.19*(1-drop),glow:.15}));
   }
-  if(inCage){
+  if(world.workshop){
+    drawWorkshop(inCage,filmTime);
+    if(inCage&&cageWindowPose)drawMouse(...cageWindowPose.slice(0,7),filmTime);
+  } else if(inCage){
     drawCageGrate(world.home.x,world.home.z,cageGuest.open?.58:0);
     if(cageWindowPose) drawMouse(...cageWindowPose.slice(0,7),filmTime);
   } else {
@@ -3432,7 +4119,7 @@ function render(dt, filmTime) {
     else drawDenLock();
     for(const food of world.food) drawFood(food);
   }
-  drawCat(actor,inCage||mode==='menu'?filmTime:time,dt);
+  if(!world.workshop)drawCat(actor,inCage||mode==='menu'?filmTime:time,dt);
   if(software){
     if(cabinetFade>.006)shadeSoftwareCabinet(cabinetFade,crack);
     software.context.putImageData(software.frame,0,0);
@@ -3506,6 +4193,22 @@ function drawEffects(dt,filmTime) {
   }
 }
 function updateMarkers() {
+  if(world.workshop){
+    const s=world.workshop;
+    const target=s.door!==null?{at:[world.home.x,0,world.home.z],label:'墙洞'}:workshopTarget();
+    const [x,y,z]=target.at,m=world.home.marker;
+    m.hidden=s.chain&&!s.chain.finished||time>=sniffUntil;
+    if(m.hidden)return;
+    const [dx,dy,dz]=[x-view.position[0],y+.26-view.position[1],z-view.position[2]];
+    const dot=axis=>dx*axis[0]+dy*axis[1]+dz*axis[2];
+    const d=dot(view.forward),right=dot(view.right);
+    const h=d>.12?.5+right*view.sx/(2*d):right<0?.05:.95;
+    const v=d>.12?.5-dot(view.up)*view.sy/(2*d):.57;
+    m.style.left=clamp(h*viewportWidth,62,viewportWidth-62)+'px';
+    m.style.top=clamp(v*viewportHeight,viewportHeight*.27,viewportHeight*.74)+'px';
+    m.textContent=(d>.12?'':right<0?'‹ ':'› ')+ui(target.label)+' · '+Math.max(1,Math.round(Math.hypot(dx,dz)))+' m';
+    return;
+  }
   const sniff=time<sniffUntil;
   for(const item of [...world.food,world.home]){
     const home=item===world.home;
@@ -3681,6 +4384,7 @@ function updateCan() {
   if(player.y>=CAT_SAFE_HEIGHT) tell('等猫走向罐头，再下梯。',2.8);
 }
 function startClimbing() {
+  if(world.workshop?.chain&&!world.workshop.chain.finished)return;
   if(time<player.stunUntil||world.course?.pushStart!=null||world.course?.slideAt!=null)return;
   if(mode!=='play') return;
   const available=nearbyClimb();
@@ -4239,6 +4943,7 @@ function foodNotebook() {
   return world.food.filter(food=>food.found).map(food=>food.name+' '+food.digit).join(' · ');
 }
 function refreshGoal() {
+  if(world.workshop){refreshWorkshop();return;}
   const found=world.food.filter(food=>food.found).length;
   const complete=found===world.food.length;
   const open=world.lock.openedAt!==null;
@@ -4270,6 +4975,7 @@ function renderLockHistory() {
   setText('lockHistory','试过的顺序　'+attempts.join(' · '));
 }
 function openDenLock() {
+  if(world.workshop)return;
   if(time<player.stunUntil)return;
   if(coopHost()||mode!=='play'||!nearLockedDen()) return;
   const digits=collectedDigits();
@@ -4394,6 +5100,7 @@ function sniff() {
     tell('顺着近处的气味找路。',1.45);
 }
 function updateGoals() {
+  if(world.workshop){updateWorkshop();return;}
   for(const food of world.food){
     if(!food.found && distance(food,player)<.66 && Math.abs(player.y-food.y)<.54) {
       food.found=true;refreshGoal();
@@ -4558,9 +5265,11 @@ function showModal(reason,reachedUnderTable=false) {
     win:['到达终点','一起回到墙缝','你们穿过墙洞，一起回到了墙缝。','再玩一次','退出联机']
   };
   const nextStage=reason==='next'&&levelIndex>0;
-  const nextCopy=levelIndex===1?'沿金色爬架上台面，用空格跳过水槽。':'沿金色爬架登上两层高架，再走过窄板。';
+  const nextCopy=levelIndex===3?'下一关到学生房间，照图纸修好机关，打开回家的墙洞。':levelIndex===1?'沿金色爬架上台面，用空格跳过水槽。':'沿金色爬架登上两层高架，再走过窄板。';
   let panel;
-  if(reason==='next'&&coopHost()){
+  if(reason==='win'&&world.workshop){
+    panel=['到达终点','墙洞打开了！','弹珠、骨牌、吊篮和杠杆一起把挡路的书挪开了。','从厨房再玩','回到主菜单'];
+  }else if(reason==='next'&&coopHost()){
     panel=['关卡通过',levels[levelIndex+1].title,'下一关交换角色。你在笼内，队友在笼外。','换位并开始下一关','重玩本关'];
   } else if(nextStage){
     panel=['关卡通过',levels[levelIndex+1].title,nextCopy,'下一关','重玩本关'];
@@ -4585,7 +5294,7 @@ function selectedLevel() {
 function begin(index,reset=true) {
   if(reset) createLevel(index);
   mode='play';clearGameInputs();
-  $('menu').hidden=true;$('modal').hidden=true;$('lockScreen').hidden=true;
+  $('menu').hidden=true;$('modal').hidden=true;$('lockScreen').hidden=true;$('workshopSheet').hidden=true;
   $('denEnding').hidden=true;
   $('hud').hidden=false;$('hud').inert=false;
   if(document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -4594,6 +5303,7 @@ function begin(index,reset=true) {
 }
 function homeMenu() {
   const hadWindow=restoreCageWindow();
+  $('workshopSheet').hidden=true;
   cancelRoom();
   $('cageScreen').hidden=true;$('coopLobby').hidden=true;
   $('guestConnected').hidden=true;$('coopSignals').hidden=true;$('menu').inert=false;
@@ -4609,6 +5319,7 @@ function look(dx,dy) {
   player.pitch=clamp(player.pitch-dy*.0031,-1.22,1.22);
 }
 function tryMouseJump(){
+  if(world.workshop?.chain&&!world.workshop.chain.finished)return false;
   if(player.low||player.climb||time<player.stunUntil)return false;
   const late=world.course&&time<=(player.edgeJumpUntil??-1);
   if(!player.ground&&!late)return false;
@@ -4624,6 +5335,7 @@ function activate(code) {
   if(time<player.stunUntil||world.course?.pushStart!=null||world.course?.slideAt!=null)return;
   if(code==='KeyF') startClimbing();
   if(code==='KeyE') {
+    if(world.workshop){workshopInteract();return;}
     if(pushCan()) return;
     if(coopHost()&&cageSignalNear()) unlockPointer();
     else openDenLock();
@@ -4642,7 +5354,7 @@ function inputs() {
   });
   $('start').addEventListener('click',()=>begin(selectedLevel()));
   $('climbPrompt').addEventListener('click',startClimbing);
-  $('pushCanPrompt').addEventListener('click',pushCan);
+  $('pushCanPrompt').addEventListener('click',()=>world.workshop?workshopInteract():pushCan());
   $('denContinue').addEventListener('click',continueFromDen);
   $('pause').addEventListener('click',()=>showModal('paused'));
   for(const id of ['gameMenu','modalMenu','lockMenu','denMenu']) $(id).addEventListener('click',homeMenu);
@@ -4679,6 +5391,9 @@ function inputs() {
   });
   const gameKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyC','KeyE','KeyF','KeyV','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
   document.addEventListener('keydown',event=>{
+    if(mode==='workshop'&&event.code==='Escape'){
+      event.preventDefault();if(!event.repeat)closeWorkshopSheet();return;
+    }
     if(mode==='lock'&&event.code==='Escape'){
       event.preventDefault();
       if(!event.repeat) closeDenLock();
@@ -4788,7 +5503,9 @@ function run() {
     try {initGL();} catch(error) {console.warn(error);gl=null;}
   }
   if(!gl) initSoftware();
-  createLevel(0);inputs();cageInputs();resize();openRoomInviteFromUrl();
+  createLevel(0);inputs();cageInputs();setupWorkshopInputs();resize();
+  if(new URL(location.href).searchParams.get('chapter')==='5')$('startLevel').value='4';
+  openRoomInviteFromUrl();
   window.addEventListener('resize',resize);
   let last=performance.now(), first=last;
   const frame=now=>{
@@ -4796,10 +5513,14 @@ function run() {
     last=now;
     if(mode==='play'){
       time+=dt;alertPulse=Math.max(0,alertPulse-dt*.66);
-      const sprint=updatePlayer(dt);
-      updateStoveCourse(dt,sprint);
-      updateCan();
-      updateCat(dt,sprint);
+      if(!world.workshop?.chain||world.workshop.chain.finished){
+        const sprint=updatePlayer(dt);
+        if(!world.workshop){
+          updateStoveCourse(dt,sprint);
+          updateCan();
+          updateCat(dt,sprint);
+        }
+      }
       if(mode==='play') updateGoals();
       sendCageWorld(now);
     }
@@ -4836,6 +5557,7 @@ const cageReplies=new Map([
 
 function newCageRound(index) {
   signalRevision++;
+  if(levels[index].scene==='study')return {id:++cageRun,index,escaped:false,pawUntil:0,pawCount:0,nextViewAt:0};
   const rows=cageMaps[index], count=cageSignCount(index);
   const tiles=rows.join('');
   return {
@@ -4847,6 +5569,7 @@ function newCageRound(index) {
   };
 }
 function cageFood(level) {
+  if(level.scene==='study')return [];
   const placement=cageRound.index===0?[cageRound.lightOn?0:1]:shuffle(cageRound.order);
   return level.food.slice(0,placement.length).map(([x,z,,color,y=0],i)=>({
     x,y,z,name:cheeseSigns[placement[i]].name+'奶酪',color,sign:placement[i],found:false
@@ -5153,7 +5876,7 @@ function pulseSqueaks(count,onPulse) {
   },i*250);
 }
 function cageLookAction(code) {
-  if(!coopHost()) return false;
+  if(!coopHost()||world.workshop) return false;
   if(code==='KeyR'||code==='KeyT') sendCageSignal('gesture',code==='KeyR'?1:2);
   else if(/^(Digit|Numpad)[1-4]$/.test(code)) sendCageSignal('voice',Number(code.at(-1)));
   else return false;
@@ -5167,6 +5890,7 @@ function cageMove(position,dx,dy,cols,tiles) {
 }
 function cageSnapshot() {
   if(!coopHost()||!cageRound) return false;
+  if(world.workshop)return workshopCageSnapshot();
   const ready=cageRound.plates.size===cageRound.totalPlates;
   return sendRoom({
     type:'state',round:cageRound.id,index:levelIndex,phase:mode,position:cageRound.position,
@@ -5261,7 +5985,7 @@ function playCatWarning(roundId){
 function sendCatWarning(){
   const state=cageGuest;
   const now=performance.now();
-  if(mode!=='guest'||state?.phase!=='play'||state.escaped||now<cageInbox.nextWarningAt)return;
+  if(mode!=='guest'||state?.workshop||state?.phase!=='play'||state.escaped||now<cageInbox.nextWarningAt)return;
   audioStart();
   if(!sendRoom({type:'catWarning',round:state.round})){
     setText('cageWarningStatus','连接断开，没能发出警报。');
@@ -5291,6 +6015,10 @@ function receiveCoop(message) {
   if(coopHost()){
     if(message.type==='ready') cageSnapshot();
     else if(message.round===cageRound?.id){
+      if(world.workshop){
+        if(message.type==='workshop')acceptWorkshopCage(message);
+        return;
+      }
       if(message.type==='move') acceptCageMove(message);
       else if(message.type==='guess') acceptCageGuess(message);
       else if(message.type==='reply') acceptCageReply(message.reply);
@@ -5306,6 +6034,9 @@ function receiveCoop(message) {
       }
     } else if(message.type==='view') acceptCageWorld(message.pose,message.can,message.course,message.cap);
     else if(message.type==='signal') displayCageSignal(message.kind,message.count);
+    else if(message.type==='workshopFeedback'&&cageGuest.workshop&&typeof message.text==='string'){
+      setText('penFeedback',message.text.slice(0,100));
+    }
     else if(message.type==='replyAck') {
       const update=cageReplies.get(message.status)?.guest;
       if(update) setText('cageContact',update);
@@ -5468,6 +6199,7 @@ function renderCageMechanism() {
   setText('cageGateStatus',hint);
 }
 function updateCageView(state) {
+  if(Number.isInteger(state.index)&&levels[state.index]?.scene==='study'){updateWorkshopGuest(state);return;}
   if(!Number.isInteger(state.index)||!cageMaps[state.index]||!Number.isSafeInteger(state.round)||state.round<1||
       !Number.isInteger(state.position)||!Array.isArray(state.plates)||typeof state.powered!=='boolean') return;
   const rows=cageMaps[state.index], tiles=rows.join(''), cols=rows[0].length;
@@ -5480,6 +6212,7 @@ function updateCageView(state) {
   const contactChanged=newCage||prior.contact!==state.contact||prior.phase!==state.phase||prior.open!==state.open;
   cageGuest=state;
   if(newCage) {
+    $('cageScreen').classList.remove('workshop-cage');
     $('cageScreen').classList.toggle('immersive',state.index===0);
     inspectWire(false);
     signalRevision++;
@@ -5548,7 +6281,7 @@ function updateCageView(state) {
   setText('cageNotice',notice||'');
 }
 function moveFromCage(dx,dy) {
-  if(cageGuest?.index===0&&!$('cageScreen').classList.contains('inspecting')) return;
+  if(cageGuest?.workshop||cageGuest?.index===0&&!$('cageScreen').classList.contains('inspecting')) return;
   if(cageGuest?.phase!=='play'||cageGuest.escaped||Math.abs(dx)+Math.abs(dy)!==1) return;
   sendRoom({type:'move',round:cageGuest.round,dx,dy});
 }
@@ -5732,10 +6465,11 @@ function enterOutsideView(index,swapped=false) {
   document.body.classList.add('coop-playing');
   begin(index);
   if(hadWindow) resize();
-  tell(swapped?'换位了！这关你在笼外，找到奶酪图案，帮队友开门。':'队友被困在笼子里。按 Q 寻找带图案的奶酪。',3.15);
+  tell(world.workshop?'队友在房间右后方的围栏里。先上书桌查看图纸。':
+    swapped?'换位了！这关你在笼外，找到奶酪图案，帮队友开门。':'队友被困在笼子里。按 Q 寻找带图案的奶酪。',3.15);
 }
 function enterCageView(swapped=false) {
-  $('cageScreen').classList.remove('immersive','inspecting');
+  $('cageScreen').classList.remove('immersive','inspecting','workshop-cage');
   cageRoom.outside=false;
   cageRound=null;
   cageGuest=null;
