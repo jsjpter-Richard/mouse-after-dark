@@ -85,6 +85,14 @@ kbd{font:inherit;color:#e2e9db;background:#263a3b;border:1px solid #3d5353;borde
 .double{grid-template-columns:repeat(2,1fr)}
 .selection-actions{display:flex;gap:7px;margin-top:9px}
 .selection-actions button{flex:1;font-size:12px;padding:3px 5px;min-height:30px}
+.anchors{display:grid;gap:7px;margin-top:10px;padding-top:9px;border-top:1px solid var(--border)}
+.anchors .triple,.anchors p{margin:0}
+.anchor-label{display:flex;align-items:center;gap:6px}
+.anchor-letter{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;font-weight:750;color:#182427}
+.anchor-a{background:#f3ca88}
+.anchor-b{background:#b5deca}
+.zipline-transform{margin-top:8px}
+.zipline-transform summary{color:var(--muted);cursor:pointer}
 #remove{color:#f9b49b}
 .layers{padding:12px 14px;display:flex;flex-direction:column;min-height:118px;flex:1}
 .layers-list{display:grid;gap:4px;align-content:start;overflow:auto;min-height:0;margin-top:8px}
@@ -137,7 +145,7 @@ kbd{font:inherit;color:#e2e9db;background:#263a3b;border:1px solid #3d5353;borde
   <section class="work" aria-label="3D 工作区">
     <div class="toolbar">
       <div class="group" aria-label="操作模式"><button id="moveMode" aria-pressed="true" title="移动物体 (V)">移动</button><button id="orbitMode" aria-pressed="false" title="旋转视角 (O)">环绕</button><button id="resetCam" class="icon-btn" title="重置视角" aria-label="重置视角"></button></div>
-      <div class="group" aria-label="视图选项"><button id="perspective" aria-pressed="true">3D</button><button id="topView" aria-pressed="false">俯视</button><button id="grid" aria-pressed="true">网格</button><button id="snap" aria-pressed="true">吸附</button></div>
+      <div class="group" aria-label="视图选项"><button id="perspective" aria-pressed="true">3D</button><button id="topView" aria-pressed="false">俯视</button><button id="grid" aria-pressed="true">网格</button><button id="snap" aria-pressed="true" title="网格吸附（0.25 m）">吸附</button></div>
     </div>
     <div class="stage" id="stage">
       <canvas id="room" tabindex="0" aria-label="3D 场景。左键拖动部件，右键拖动环绕，滚轮缩放。也可通过物件列表和属性编辑。"></canvas>
@@ -240,6 +248,22 @@ function legs(w,d,h,color,thick=.16){
   return [-1,1].flatMap(x=>[-1,1].map(z=>box(x*(w-thick)/2,0,z*(d-thick)/2,thick,h,thick,color)));
 }
 const wood='#92634e', darkWood='#704a43', cream='#e8d7a8', frame='#c69770', gold='#dba661';
+const ziplineEnds=[[-1.5,1.77,0],[1.5,1.01,0]];
+function ziplineModel(color,anchors=[null,null]){
+  const [a,b]=ziplineEnds.map((end,index)=>anchors[index]??end);
+  const delta=sub(b,a), direction=unit(delta);
+  const trolley=plus(a,mul(delta,.33));
+  const rims=anchors.flatMap((anchor,index)=>{
+    if(anchor) return [ball(...anchor,.073,.073,.073,frame)];
+    const [x,y,z]=ziplineEnds[index];
+    return [box(x,0,z,.45,.11,.39,wood),box(x,.11,z,.13,y-.08,.13,frame)];
+  });
+  const pulleyAxis=unit(cross(Math.abs(direction[1])>.95?[1,0,0]:[0,1,0],direction));
+  if(Math.hypot(...delta)<.00001) return rims;
+  return [...rims,tube(a,b,.033,color,8),
+    tube(sub(trolley,mul(pulleyAxis,.07)),plus(trolley,mul(pulleyAxis,.07)),.10,wood,12),
+    box(trolley[0],trolley[1]-.31,trolley[2],.11,.29,.095,color)];
+}
 const definitions=[
   {id:'desk',name:'书桌',cat:'家具',color:'#be8d67', build:c=>[
     ...legs(3.6,1.85,1.55,darkWood,.22),box(0,1.53,0,3.72,.24,2.04,c),box(.9,1.17,.02,1.35,.36,1.66,wood),box(.9,1.3,.874,.34,.075,.07,gold),
@@ -282,10 +306,7 @@ const definitions=[
   {id:'marble',name:'弹珠',cat:'机关',color:'#73b39f',build:c=>[ball(0,.24,0,.24,.24,.24,c)]},
   {id:'domino',name:'多米诺骨牌',cat:'机关',color:'#cb795d',build:c=>[
     box(0,0,0,.16,.56,.33,c),...[[.17,-.083],[.17,.083],[.41,0]].map(([y,z])=>tube([.079,y,z],[.088,y,z],.026,cream,8))]},
-  {id:'zipline',name:'滑索',cat:'机关',color:'#d9ab5f',build:c=>[
-    box(-1.5,0,0,.45,.11,.39,wood),box(1.5,0,0,.45,.11,.39,wood),box(-1.5,.11,0,.13,1.69,.13,frame),
-    box(1.5,.11,0,.13,.92,.13,frame),tube([-1.5,1.77,0],[1.5,1.01,0],.033,c,8),
-    tube([-.52,1.5,-.07],[-.52,1.5,.07],.10,wood,12),box(-.52,1.18,0,.11,.29,.095,c)]},
+  {id:'zipline',name:'滑索',cat:'机关',color:'#d9ab5f',build:ziplineModel},
   {id:'switch',name:'触发按钮',cat:'机关',color:'#d17b61',build:c=>[
     box(0,0,0,.70,.16,.70,wood),tube([0,.15,0],[0,.25,0],.27,'#d2b084'),tube([0,.25,0],[0,.37,0],.23,c)]},
   {id:'barrier',name:'洞口障碍',cat:'机关',color:'#b98a63',build:c=>[
@@ -353,6 +374,8 @@ function part(type,x,z,options={}){
     type,name:catalog.get(type).name,x,y:0,z,rot:0,sx:1,sy:1,sz:1,color:catalog.get(type).color,...options};
 }
 function sample(){
+  const zipline=part('zipline',2.75,-.165);
+  zipline.anchors=[[1.66,1.77,-2.53],[3.85,0,2.2]].map(point=>localPoint(zipline,point));
   return {version:1,name:'第五关 · 学生房间',objects:[
     part('desk',.10,-3.35),part('blueprint',.10,-3.18,{y:1.77,rot:8}),part('lamp',1.48,-3.92,{y:1.77}),
     part('chair',-.2,-1.55,{rot:17}),part('shelf',-4.4,-4.3),part('poster',2.65,-4.81,{y:1.58}),
@@ -361,7 +384,7 @@ function sample(){
     part('books',-4.77,-.75,{y:.97,rot:-5}),part('books',1.22,-3.10,{y:1.77,rot:-13,sx:.71,sy:.7,sz:.7}),
     part('ramp',-3.42,1.17,{rot:-49}),part('marble',-3.93,.77,{y:.68}),
     ...Array.from({length:5},(_,i)=>part('domino',-2.18+i*.40,1.58+i*.24,{rot:-29,name:'骨牌 '+(i+1)})),
-    part('zipline',2.99,1.83,{rot:26}),part('switch',4.44,2.63),
+    zipline,part('switch',4.44,2.63),
     part('hole',-5.79,2.62,{rot:90}),part('barrier',-5.49,2.62,{rot:90,sx:.82,sy:.93,sz:.84}),
     part('mouse',1.10,3.69,{rot:205,sx:1.25,sy:1.25,sz:1.25})
   ]};
@@ -372,7 +395,7 @@ const defaults={yaw:.62,elevation:.56,zoom:1,panX:0,panY:0};
 const camera={...defaults,top:false};
 let grid=true, snap=true, mode='move', category='all', selected=null, drag=null, assetDrag=null, noticeTimer;
 let scene=loadScene();
-let past=[], future=[], pickFaces=[], projection, renderFrame=0;
+let past=[], future=[], pickFaces=[], anchorHandles=[], anchorInspector, projection, renderFrame=0;
 let viewWidth=0,viewHeight=0,storageReady=true;
 const modelCache=new Map();
 function loadScene(){
@@ -391,9 +414,16 @@ function validateScene(raw){
       throw new Error('工程含有无法识别的部件。');
     ids.add(object.id);
     for(const key of ['x','y','z','rot','sx','sy','sz']) if(!Number.isFinite(object[key])) throw new Error('工程含有无效坐标或尺寸。');
-    return {...part(object.type,clamp(object.x,-6,6),clamp(object.z,-5,5)),id:object.id,name:object.name.slice(0,64).trim()||catalog.get(object.type).name,
+    const item={...part(object.type,clamp(object.x,-6,6),clamp(object.z,-5,5)),id:object.id,name:object.name.slice(0,64).trim()||catalog.get(object.type).name,
       color:object.color, y:clamp(object.y,0,12),rot:((object.rot%360)+360)%360,
       sx:clamp(object.sx,.05,15),sy:clamp(object.sy,.05,15),sz:clamp(object.sz,.05,15)};
+    if(object.type==='zipline' && object.anchors!==undefined){
+      if(!Array.isArray(object.anchors) || object.anchors.length!==2 || !object.anchors.every(anchor=>anchor===null ||
+        (Array.isArray(anchor) && anchor.length===3 && anchor.every(value=>Number.isFinite(value) && Math.abs(value)<=500))))
+        throw new Error('工程含有无效的滑索端点。');
+      item.anchors=object.anchors.map(anchor=>anchor===null?null:anchor.slice());
+    }
+    return item;
   });
   return {version:1,name:raw.name.slice(0,64).trim()||'未命名场景',objects};
 }
@@ -493,10 +523,18 @@ function facesIn(meshes,view,id=null,transform=v=>v){
     for(const face of mesh.faces){
       const a=points[face[0]], b=points[face[1]], c=points[face[2]];
       const normal=unit(cross(sub(b,a),sub(c,a)));
-      if(dot(normal,view.eye)<=.001) continue;
+      const facing=dot(normal,view.eye);
+      if(facing<=.001) continue;
       const polygon=face.map(index=>projected[index]);
       const depth=polygon.reduce((sum,v)=>sum+v[2],0)/polygon.length;
-      result.push({polygon,depth,color:shade(mesh.color,normal),id});
+      const faceInfo={polygon,depth,color:shade(mesh.color,normal),id};
+      if(id!==null){
+        const scale=view.scale*facing;
+        faceInfo.depthX=-(normal[0]*view.ca-normal[2]*view.sa)/scale;
+        faceInfo.depthY=-((normal[0]*view.sa+normal[2]*view.ca)*view.se-normal[1]*view.ce)/scale;
+        faceInfo.top=normal[1]>.9999?a[1]:null;
+      }
+      result.push(faceInfo);
     }
   }
   return result;
@@ -532,6 +570,7 @@ function line(target,points,color,width=1){
   target.stroke();
 }
 function modelFor(object){
+  if(object.type==='zipline' && object.anchors) return ziplineModel(object.color,object.anchors);
   const def=catalog.get(object.type);
   if(object.color===def.color) return def.model;
   const key=object.type+object.color;
@@ -544,6 +583,24 @@ function modelFor(object){
 function transformFor(object){
   const a=object.rot*Math.PI/180, ca=Math.cos(a), sa=Math.sin(a);
   return ([x,y,z])=>[object.x+ca*x*object.sx+sa*z*object.sz,object.y+y*object.sy,object.z-sa*x*object.sx+ca*z*object.sz];
+}
+function localPoint(object,[x,y,z]){
+  const a=object.rot*Math.PI/180, ca=Math.cos(a), sa=Math.sin(a);
+  const dx=x-object.x, dz=z-object.z;
+  return [(ca*dx-sa*dz)/object.sx,(y-object.y)/object.sy,(sa*dx+ca*dz)/object.sz];
+}
+function anchorsFor(object){
+  return ziplineEnds.map((point,index)=>object.anchors?.[index]??point);
+}
+function worldAnchors(object){
+  return anchorsFor(object).map(transformFor(object));
+}
+function withAnchor(object,index,point){
+  const current=worldAnchors(object);
+  if(Math.hypot(...sub(point,current[index]))<.000001 || Math.hypot(...sub(point,current[1-index]))<.08) return;
+  const anchors=(object.anchors??[null,null]).slice();
+  anchors[index]=localPoint(object,point);
+  return anchors;
 }
 function ground(){
   if(!grid) return;
@@ -569,6 +626,46 @@ function selectionOutline(object){
     const [px,py]=project(vertex,projection);
     ctx.fillStyle='#fff2b4';ctx.fillRect(px-2,py-2,4,4);
   }
+}
+const anchorColors=['#f3ca88','#b5deca'];
+function drawAnchors(object){
+  const points=worldAnchors(object).map(point=>project(point,projection));
+  const crowded=Math.hypot(...sub(points[0].slice(0,2),points[1].slice(0,2)))<38;
+  ctx.save();
+  ctx.setLineDash([3,4]);
+  line(ctx,points,'#fff0bbad',1.45);
+  ctx.setLineDash([]);
+  for(const [index,point] of points.entries()){
+    const [px,y]=point, color=anchorColors[index];
+    const x=px+(crowded?(index===0?-16:16):0);
+    if(crowded) line(ctx,[[x,y],point],color,1.4);
+    if(!camera.top){
+      const heightY=y-27;
+      line(ctx,[[x,heightY],[x,y]],color,1.3);
+      polygonPath(ctx,[[x,heightY-9],[x+9,heightY],[x,heightY+9],[x-9,heightY]]);
+      ctx.fillStyle='#223638';ctx.fill();
+      ctx.lineWidth=1.4;ctx.strokeStyle=color;ctx.stroke();
+      ctx.fillStyle=color;ctx.font='750 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText('↕',x,heightY+.4);
+      anchorHandles.push({id:object.id,index,x,y:heightY,radius:11,height:true});
+    }
+    ctx.beginPath();ctx.arc(x,y,11.5,0,TAU);ctx.fillStyle=color;ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle='#223638';ctx.stroke();
+    ctx.fillStyle='#203032';ctx.font='800 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(index===0?'A':'B',x,y+.45);
+    anchorHandles.push({id:object.id,index,x,y,radius:14,height:false});
+  }
+  ctx.restore();
+}
+function anchorAt(x,y){
+  if(mode!=='move') return;
+  let nearest, distance=Infinity;
+  for(const handle of anchorHandles){
+    if(handle.id!==selected) continue;
+    const offset=Math.hypot(x-handle.x,y-handle.y);
+    if(offset<=handle.radius && offset<distance){nearest=handle;distance=offset;}
+  }
+  return nearest;
 }
 function drawAxis(){
   const target=axisCanvas.getContext('2d');
@@ -615,8 +712,11 @@ function render(){
   }
   pickFaces=scene.objects.flatMap(object=>facesIn(modelFor(object),projection,object.id,transformFor(object)));
   drawFaces(ctx,pickFaces,true);
+  anchorHandles=[];
   const object=current();
-  if(object) selectionOutline(object);
+  if(object?.type==='zipline'){
+    if(mode==='move') drawAnchors(object);
+  } else if(object) selectionOutline(object);
   drawAxis();
 }
 function requestRender(){
@@ -650,6 +750,19 @@ function pick(x,y){
     if(within(x,y,face.polygon)) return face.id;
   }
   return null;
+}
+const anchorSupports=new Set(['desk','bed','shelf','crate','books','platform','box','cylinder','chair']);
+function anchorSurfaceAt(x,y,zipline){
+  let nearest, deepest=-Infinity;
+  for(const face of pickFaces){
+    if(face.id===zipline.id || !within(x,y,face.polygon)) continue;
+    const [px,py,pz]=face.polygon[0];
+    const depth=pz+(x-px)*face.depthX+(y-py)*face.depthY;
+    if(depth>deepest){nearest=face;deepest=depth;}
+  }
+  if(!nearest || nearest.top===null) return;
+  const support=scene.objects.find(object=>object.id===nearest.id);
+  if(support && anchorSupports.has(support.type)) return nearest;
 }
 function assetList(){
   const query=$('search').value.trim().toLowerCase();
@@ -721,14 +834,64 @@ function changeObject(id,properties,refreshProperties=true){
   const object=scene.objects.find(item=>item.id===id);
   if(object){
     change(()=>Object.assign(object,properties),refreshProperties);
-    if(!refreshProperties && properties.color){
-      const preview=$('properties').querySelector('canvas');
-      if(preview) thumbnail(preview,modelFor(object));
+    if(!refreshProperties){
+      if(properties.color||properties.anchors){
+        const preview=$('properties').querySelector('canvas');
+        if(preview) thumbnail(preview,modelFor(object));
+      }
+      if(object.type==='zipline') refreshAnchorFields(object);
     }
   }
 }
+function refreshAnchorFields(object){
+  if(anchorInspector?.id!==object.id) return;
+  const anchors=worldAnchors(object);
+  anchorInspector.fields.forEach((row,end)=>row.forEach((input,axis)=>{
+    input.value=rounded(anchors[end][axis]);
+    input.defaultValue=input.value;
+  }));
+  anchorInspector.length.textContent='索长 '+rounded(Math.hypot(...sub(anchors[0],anchors[1])))+' m';
+}
+function anchorFields(object){
+  const section=document.createElement('div'), header=document.createElement('div');
+  const title=document.createElement('h3'), length=document.createElement('span'), help=document.createElement('p');
+  section.className='anchors';header.className='eyeline';length.className='small muted';help.className='small muted';
+  title.textContent='滑索端点';
+  help.textContent='拖动 A / B 到桌面或地板，拖菱形单独升降。按住 Alt 拖圆点可保持高度。';
+  header.append(title,length);
+  section.append(header,help);
+  const points=worldAnchors(object);
+  const ranges=[[-6,6],[0,12],[-5,5]];
+  const fields=points.map((point,index)=>{
+    const badge=document.createElement('span'), label=document.createElement('h3');
+    const letter=index===0?'A':'B';
+    label.className='anchor-label';badge.className='anchor-letter anchor-'+letter.toLowerCase();badge.textContent=letter;
+    label.append(badge,document.createTextNode(index===0?'起点':'终点'));
+    const row=document.createElement('div');row.className='triple';
+    const inputs=['X 左右','Y 高度','Z 前后'].map((name,axis)=>{
+      const [min,max]=ranges[axis];
+      const field=inputField(name,{value:rounded(point[axis]),min,max,step:'any',onChange:value=>{
+        const target=worldAnchors(object)[index].slice();
+        target[axis]=clamp(value,min,max);
+        const anchors=withAnchor(object,index,target);
+        if(anchors) changeObject(object.id,{anchors},false);
+        return rounded(worldAnchors(object)[index][axis]);
+      }});
+      const input=field.querySelector('input');
+      input.setAttribute('aria-label',letter+' '+name);
+      row.append(field);
+      return input;
+    });
+    section.append(label,row);
+    return inputs;
+  });
+  anchorInspector={id:object.id,fields,length};
+  refreshAnchorFields(object);
+  return section;
+}
 function syncProperties(){
   const container=$('properties'), object=current();
+  anchorInspector=undefined;
   container.replaceChildren();
   if(!object){
     const text=document.createElement('p');text.className='small muted';text.textContent='点击场景或列表中的物件来编辑。';
@@ -762,7 +925,20 @@ function syncProperties(){
   duplicate.addEventListener('click',duplicatePart);
   remove.addEventListener('click',deletePart);
   commands.append(duplicate,remove);
-  container.append(subject,nameInput,pos,size,appearance,commands);
+  container.append(subject,nameInput);
+  if(object.type==='zipline'){
+    const details=document.createElement('details'), summary=document.createElement('summary');
+    details.className='zipline-transform';summary.textContent='整条滑索';
+    const scale=attributeGroup('triple',['sx','sy','sz'].map((key,index)=>[
+      ['X 缩放 %','Y 缩放 %','Z 缩放 %'][index],{value:rounded(object[key]*100),min:5,max:1500,step:1,
+        onChange:value=>edit(key,clamp(value,5,1500)/100,clamp(value,5,1500))}
+    ]));
+    details.append(summary,pos,scale);
+    container.append(anchorFields(object),details);
+  } else {
+    container.append(pos,size);
+  }
+  container.append(appearance,commands);
 }
 function setSelection(id,doScroll=true){
   if(selected===id) return;
@@ -856,16 +1032,52 @@ room.addEventListener('drop',event=>{
   addPart(type,a,b,level);
   clearAssetDrag();
 });
+function moveAnchor(step,px,py,keepHeight){
+  let point;
+  if(step.height){
+    const verticalScale=projection.scale*projection.ce;
+    point=step.point.slice();
+    point[1]=clamp(rounded(point[1]-(py-step.startY)/verticalScale),0,12);
+  } else {
+    const surface=keepHeight?null:anchorSurfaceAt(px,py,step.object);
+    const height=keepHeight?step.point[1]:(surface?.top??0);
+    let x,z;
+    if(keepHeight){
+      const [startX,startZ]=worldAt(step.startX,step.startY,height);
+      const [nextX,nextZ]=worldAt(px,py,height);
+      [x,z]=snapPosition(step.point[0]+nextX-startX,step.point[2]+nextZ-startZ);
+    } else {
+      const raw=worldAt(px,py,height);
+      [x,z]=snapPosition(...raw);
+      if(surface && !within(...project([x,height,z],projection).slice(0,2),surface.polygon)){
+        x=clamp(raw[0],-6,6);
+        z=clamp(raw[1],-5,5);
+      }
+    }
+    point=[x,height,z];
+  }
+  const anchors=withAnchor(step.object,step.index,point);
+  if(anchors){
+    step.object.anchors=anchors;
+    refreshAnchorFields(step.object);
+    requestRender();
+  }
+}
 room.addEventListener('pointerdown',event=>{
   if(drag || !projection || event.button>2) return;
   event.preventDefault();
   room.focus({preventScroll:true});
   const [px,py]=coords(event);
-  const target=event.button===0 && mode==='move' && !event.shiftKey?pick(px,py):null;
-  if(event.button===0 && mode==='move' && !event.shiftKey) setSelection(target);
-  const object=current(), kind=event.shiftKey||event.button===1?'pan':target?'part':camera.top?'pan':'orbit';
+  const anchor=event.button===0?anchorAt(px,py):null;
+  const selecting=event.button===0 && mode==='move' && !event.shiftKey && !anchor;
+  const target=selecting?pick(px,py):null;
+  if(selecting) setSelection(target);
+  const object=current(), kind=anchor?'anchor':event.shiftKey||event.button===1?'pan':target?'part':camera.top?'pan':'orbit';
   drag={kind,id:event.pointerId,px,py,startX:px,startY:py,changed:false};
-  if(kind==='part'){
+  if(anchor){
+    Object.assign(drag,{object,index:anchor.index,point:worldAnchors(object)[anchor.index],
+      height:!camera.top && (anchor.height||event.shiftKey),before:checkpoint()});
+  } else if(kind==='part'){
     const [x,z]=worldAt(px,py,object.y);
     Object.assign(drag,{object,dx:object.x-x,dz:object.z-z,before:checkpoint()});
   }
@@ -875,13 +1087,17 @@ room.addEventListener('pointerdown',event=>{
 room.addEventListener('pointermove',event=>{
   const [px,py]=coords(event);
   if(!drag){
-    room.classList.toggle('over-object',mode==='move' && !!pick(px,py));
+    const anchor=anchorAt(px,py);
+    room.classList.toggle('over-object',mode==='move' && (!!anchor||!!pick(px,py)));
+    room.title=anchor?(anchor.height?'拖动改变高度':'拖动固定点 A / B'):'';
     return;
   }
   if(drag.id!==event.pointerId || !projection) return;
   if(!drag.changed && Math.hypot(px-drag.startX,py-drag.startY)<3) return;
   drag.changed=true;
-  if(drag.kind==='part'){
+  if(drag.kind==='anchor'){
+    moveAnchor(drag,px,py,event.altKey);
+  } else if(drag.kind==='part'){
     const [x,z]=worldAt(px,py,drag.object.y);
     [drag.object.x,drag.object.z]=snapPosition(x+drag.dx,z+drag.dz);
     requestRender();
@@ -899,7 +1115,7 @@ function finishDrag(event,cancel=false){
   if(!drag || drag.id!==event.pointerId) return;
   const step=drag;drag=null;
   room.classList.remove('moving');
-  if(step.kind==='part' && step.changed){
+  if((step.kind==='part'||step.kind==='anchor') && step.changed){
     if(cancel) scene=JSON.parse(step.before.scene);
     else record(step.before);
     sync();
@@ -987,8 +1203,10 @@ function buildGlb(){
   addNode('地板',floor);addNode('后墙与窗户',wallBack);addNode('左墙',wallLeft);
   for(const object of scene.objects){
     const half=object.rot*Math.PI/360;
+    const extras={type:object.type,workbenchId:object.id};
+    if(object.type==='zipline') extras.anchors=anchorsFor(object);
     addNode(object.name,modelFor(object),{translation:[object.x,object.y,object.z],rotation:[0,Math.sin(half),0,Math.cos(half)],
-      scale:[object.sx,object.sy,object.sz],extras:{type:object.type,workbenchId:object.id}});
+      scale:[object.sx,object.sy,object.sz],extras});
   }
   gltf.buffers[0].byteLength=offset;
   const json=new TextEncoder().encode(JSON.stringify(gltf));
