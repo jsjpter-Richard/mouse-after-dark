@@ -29,6 +29,16 @@ python3 Start-LAN.py --lang en
 
 In the browser, choose **Two-Player Co-op → Host Room** and share the invite link. Your partner opens it and selects **Join Room**. Keep the launcher running during play.
 
+## 关卡工作台 · Level Workbench
+
+用浏览器打开 [`tools/level-workbench/index.html`](tools/level-workbench/index.html)，即可离线编辑第五关的学生房间示例，或新建空房间。把家具和机关拖进场景，再调整位置、高度、尺寸和方向。
+
+通过 **导出 → 工程文件 · JSON** 保存可以重新导入工作台的布局。也可以导出 GLB 模型或 PNG 视图。把编辑后的布局接入可玩的关卡需要在游戏中实现。
+
+Open [`tools/level-workbench/index.html`](tools/level-workbench/index.html) in a browser to edit the Level 5 student bedroom layout or start with an empty room. Drag furniture and mechanism parts into the scene, then adjust their positions, heights, dimensions, and rotations.
+
+Use **导出 (Export) → 工程文件 · JSON** to save an editable layout. GLB model and PNG view exports are also available. Using an exported layout as a playable level requires integration with the game.
+
 ## 更新 · Updates
 
 `index.html` 是游戏的源文件，浏览器和 Wi‑Fi 启动器都使用它。改动在这个仓库里提交，旧版本可以在 **Commits** 中找到。已下载的本地文件需要重新下载才能获得更新。
