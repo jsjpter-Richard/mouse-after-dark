@@ -4158,10 +4158,39 @@ function createMenuScene(){
   place('sphere','ffe6b0',-2.09,2.347,5.63,.206,.047,.206,{glow:.86});
 }
 function menuCat(t){
-  const cycle=t*.72;
-  const x=.13+.49*Math.cos(cycle), z=4.77+.38*Math.sin(cycle);
-  const dx=-.49*Math.sin(cycle), dz=.38*Math.cos(cycle);
-  return {x,z,yaw:angleTo(dx,dz),speed:Math.hypot(dx,dz)*.72,gait:cycle*3,phase:'patrol'};
+  const aisleStart=3.08, deskEdge=5.06, lane=.46, turnRadius=.36;
+  const strideTime=3.45, lookTime=2.0, turnTime=2.15;
+  const leg=deskEdge-aisleStart, arc=Math.PI*turnRadius;
+  const lap=2*(strideTime+turnTime)+lookTime;
+  const time=t%lap;
+  const smooth=u=>u*u*(3-2*u);
+  const rate=u=>6*u*(1-u);
+  const lapDistance=Math.floor(t/lap)*2*(leg+arc);
+  const pose=(x,z,yaw,speed,travel)=>({x,z,yaw,speed,gait:(lapDistance+travel)*3.8,phase:'patrol'});
+
+  if(time<strideTime){
+    const u=time/strideTime;
+    const distance=leg*smooth(u);
+    return pose(lane,aisleStart+distance,0,leg/strideTime*rate(u),distance);
+  }
+  if(time<strideTime+lookTime){
+    const u=(time-strideTime)/lookTime;
+    return pose(lane,deskEdge,.22*Math.sin(Math.PI*u)**2,0,leg);
+  }
+  const outbound=time-strideTime-lookTime;
+  if(outbound<turnTime){
+    const u=outbound/turnTime, angle=Math.PI*smooth(u);
+    return pose(lane-turnRadius*(1-Math.cos(angle)),deskEdge+turnRadius*Math.sin(angle),
+      -angle,arc/turnTime*rate(u),leg+turnRadius*angle);
+  }
+  const returnTime=outbound-turnTime;
+  if(returnTime<strideTime){
+    const u=returnTime/strideTime, distance=leg*smooth(u);
+    return pose(lane-2*turnRadius,deskEdge-distance,-Math.PI,leg/strideTime*rate(u),leg+arc+distance);
+  }
+  const u=(returnTime-strideTime)/turnTime, angle=Math.PI*smooth(u);
+  return pose(lane-turnRadius*(1+Math.cos(angle)),aisleStart-turnRadius*Math.sin(angle),
+    -Math.PI-angle,arc/turnTime*rate(u),2*leg+arc+turnRadius*angle);
 }
 function drawMenuScene(t){
   const nose=.16*Math.sin(t*1.2), hop=.043*Math.sin(t*1.3);
@@ -4173,7 +4202,7 @@ function drawMenuScene(t){
 function render(dt, filmTime) {
   const inCage=mode==='guest';
   const inMenu=mode==='menu';
-  const menuTime=calmMenu.matches?2.6:filmTime;
+  const menuTime=calmMenu.matches?4.45:filmTime;
   const home=world.homecoming;
   const arriving=home?.arrivedAt!=null;
   if(world.workshop&&workshopCamera()){
